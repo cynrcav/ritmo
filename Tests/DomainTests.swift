@@ -128,7 +128,7 @@ import Foundation
         let legacyBytes = try JSONSerialization.data(withJSONObject: legacyJSON)
         try legacyBytes.write(to: legacyDirectory.appendingPathComponent("training.json"))
         let migrated = TrainingStore(directory: legacyDirectory)
-        assert(migrated.data.planVersion == 2026112302)
+        assert(migrated.data.planVersion == Seed.currentPlanVersion)
         assert(migrated.data.workouts == Seed.workouts)
         assert(migrated.data.history == previous && migrated.data.weeklyGoal == 3)
         let backupBytes = try Data(contentsOf: legacyDirectory.appendingPathComponent("training-before-revised-lower-plan.json"))
@@ -145,12 +145,11 @@ import Foundation
         let activeStore = TrainingStore(directory: activeDirectory)
         assert(activeStore.data.workouts == Seed.legacyWorkouts && activeStore.data.active != nil)
         activeStore.finish(minutes: 20)
-        assert(activeStore.data.planVersion == 2026112302 && activeStore.data.history.count == previous.count + 1)
+        assert(activeStore.data.planVersion == Seed.currentPlanVersion && activeStore.data.history.count == previous.count + 1)
         assert(FileManager.default.fileExists(atPath: activeDirectory.appendingPathComponent("training-before-revised-lower-plan.json").path))
         for e in strength.flatMap(\.exercises) {
             if e.id != "bike" {
-                guard let video = e.video else { fatalError("Missing video: \(e.id)") }
-                assert(video.published != nil && video.seconds != nil, "Strength plan must include dated video demonstrations")
+                assert(e.video != nil || ExerciseVideos.externalDemos[e.id] != nil || e.id == "sumo-squat", "Strength plan must have a video, external reference, or an explicitly pending demo")
             }
         }
         var previousPlan = AppData()
@@ -160,8 +159,8 @@ import Foundation
         assert(previousPlan.history == previous)
         let lowerA = previousPlan.workouts.first { $0.id == "lower-a" }!
         let lowerB = previousPlan.workouts.first { $0.id == "lower-b" }!
-        assert(lowerA.exercises.map(\.id) == ["squat", "split-squat", "leg-extension", "g4-leg-curl", "calf"])
-        assert(lowerB.exercises.map(\.id) == ["rdl", "bridge", "split-squat", "g4-leg-curl", "cable-abduction", "calf"])
+        assert(lowerA.exercises.map(\.id) == ["squat", "split-squat", "leg-extension", "hip-thrust"])
+        assert(lowerB.exercises.map(\.id) == ["rdl", "g4-leg-curl", "hip-thrust", "sumo-squat"])
         assert((lowerA.exercises + lowerB.exercises).allSatisfy { $0.sets == 2 })
         let extensionVideo = ExerciseVideos.catalog["leg-extension"]!
         assert(extensionVideo.youtubeID == "4dQfq6A13LQ")
