@@ -64,7 +64,8 @@ import Foundation
         assert(ExerciseLibrary.search(catalog, query: "sumô", area: .upper).isEmpty)
         let ids = Set(restored.uniqueExercises.map(\.id))
         assert(ExerciseLibrary.search(catalog, query: "", area: nil, inPlan: ids).count == ids.count)
-        assert(!ExerciseLibrary.search(catalog, query: "", area: nil, inPlan: ids).contains { $0.id == "sumo-squat" })
+        assert(ExerciseLibrary.search(catalog, query: "", area: nil, inPlan: ids).contains { $0.id == "sumo-squat" }, "Current lower-body plan includes sumo squat")
+        assert(!ExerciseLibrary.search(catalog, query: "", area: nil, inPlan: ids).contains { $0.id == "calf" }, "Exercises outside the plan stay filtered out")
         assert(restored.data.weeklyGoal == 4, "Library update must preserve goal")
         let retrospective = TrainingStore(directory: tmp.appendingPathComponent("retrospective"))
         let tennis = Seed.workouts.first { $0.id == "tennis" }!
