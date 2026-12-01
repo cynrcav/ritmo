@@ -31,7 +31,6 @@ struct HistoryView: View {
                     Button { move(1) } label: { Image(systemName: "chevron.right").frame(width: 40, height: 44) }.accessibilityLabel("Próximo mês")
                 }
                 calendarGrid
-                Text("● Atividade concluída   ○ Sem registro").font(.subheadline).foregroundStyle(Palette.secondary)
                 Eyebrow(text: selected.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "pt_BR"))))
                 if selectedSessions.isEmpty {
                     Text("Nenhuma atividade neste dia.").font(.body).foregroundStyle(Palette.secondary)
@@ -42,13 +41,16 @@ struct HistoryView: View {
                 ForEach(selectedSessions) { session in
                     VStack(alignment: .leading, spacing: 12) {
                         HStack { Text(session.name).font(.title3); Spacer(); Button { deleting = session.id } label: { Image(systemName: "trash").foregroundStyle(Palette.secondary) }.accessibilityLabel("Excluir registro de \(session.name)") }
-                        Text("\(session.durationMinutes) min · atividade concluída").font(.subheadline).foregroundStyle(Palette.lime)
+                        Text("\(session.durationMinutes) min").font(.subheadline).foregroundStyle(Palette.lime)
                         ForEach(session.entries.keys.sorted(), id: \.self) { key in
                             let entries = session.entries[key] ?? []
-                            let name = (store.uniqueExercises + Seed.workouts.flatMap(\.exercises)).first { $0.id == key }?.name ?? key
-                            if entries.contains(where: \.completed) {
-                                Text(name).font(.body)
-                                ForEach(entries.filter(\.completed)) { e in Text("\(e.weight.isEmpty ? "Sem carga registrada" : e.weight + " kg") · \(e.reps.isEmpty ? "sem reps registradas" : e.reps + " reps / s")").font(.subheadline).foregroundStyle(Palette.secondary) }
+                            let completedEntries = entries.filter(\.completed)
+                            let name = store.exerciseCatalog.first { $0.id == key }?.name ?? key
+                            if !completedEntries.isEmpty {
+                                Text("\(name) · \(completedEntries.count) \(completedEntries.count == 1 ? "série" : "séries")").font(.body)
+                                ForEach(completedEntries.filter { !$0.weight.isEmpty || !$0.reps.isEmpty }) { e in
+                                    Text(entrySummary(e)).font(.subheadline).foregroundStyle(Palette.secondary)
+                                }
                             }
                         }
                     }.padding(20).frame(maxWidth: .infinity, alignment: .leading).background(Palette.card, in: RoundedRectangle(cornerRadius: 18))
@@ -110,6 +112,10 @@ struct HistoryView: View {
         }
     }
     func move(_ amount: Int) { month = TrainingCalendar.calendar.date(byAdding: .month, value: amount, to: month)!; selected = month }
+    private func entrySummary(_ entry: SetEntry) -> String {
+        let values = [entry.weight.isEmpty ? nil : "\(entry.weight) kg", entry.reps.isEmpty ? nil : "\(entry.reps) reps / s"].compactMap { $0 }
+        return values.isEmpty ? "Série concluída" : values.joined(separator: " · ")
+    }
     func metric(_ value: String, _ label: String) -> some View { VStack(alignment: .leading, spacing: 6) { Text(value).font(.system(size: 28, design: .serif)); Text(label).font(.subheadline).foregroundStyle(Palette.secondary) } }
 }
 struct SettingsView: View {

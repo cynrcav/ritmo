@@ -157,11 +157,9 @@ struct PlanView: View {
             VStack(alignment: .leading, spacing: 22) {
                 Eyebrow(text: "Seu plano semanal")
                 EditorialTitle(text: "Seus treinos.")
-                if store.data.planVersion != 2026112302 {
-                    Text("O novo plano será aplicado ao concluir ou descartar a sessão em andamento.").font(.body).foregroundStyle(Palette.lime)
+                if store.data.planVersion != Seed.currentPlanVersion && store.data.active != nil {
+                    Text("Plano novo após a sessão atual.").font(.subheadline).foregroundStyle(Palette.lime)
                 }
-                Text("Quatro sessões de segunda a quinta. Segunda também tem tênis; quarta inclui bicicleta após superiores. Os dias podem ser ajustados.").font(.body).foregroundStyle(Palette.secondary)
-                Text("Nas primeiras duas semanas, faça 2 séries por exercício de força e termine com 2–3 repetições ainda possíveis. Conforme a recuperação, acrescente a terceira série ao agachamento, ao terra romeno e à ponte com carga; ajuste a ficha com o professor. Aqueça por 3–5 minutos e faça uma série leve de preparação. Nos inferiores, pode aquecer com bicicleta leve. Aumente a carga quando atingir o topo da faixa nas duas séries com boa técnica.").font(.subheadline).foregroundStyle(Palette.secondary)
                 ForEach(days, id: \.0) { day in
                     VStack(alignment: .leading, spacing: 10) {
                         Eyebrow(text: day.1)
@@ -181,8 +179,9 @@ struct PlanView: View {
 }
 struct ExerciseRow: View {
     let exercise: Exercise
+    var setCount: Int? = nil
     var body: some View {
-        HStack(spacing: 14) { Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(Palette.lime).frame(width: 25); VStack(alignment: .leading, spacing: 5) { Text(exercise.name).font(.body).foregroundStyle(Palette.text); Text("\(exercise.sets) séries · \(exercise.target)").font(.subheadline).foregroundStyle(Palette.secondary) }; Spacer(); Image(systemName: "chevron.right").font(.subheadline).foregroundStyle(Palette.secondary) }.padding(.vertical, 12)
+        HStack(spacing: 14) { Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(Palette.lime).frame(width: 25); VStack(alignment: .leading, spacing: 5) { Text(exercise.name).font(.body).foregroundStyle(Palette.text); Text("\(setCount ?? exercise.sets) séries · \(exercise.target)").font(.subheadline).foregroundStyle(Palette.secondary) }; Spacer(); Image(systemName: "chevron.right").font(.subheadline).foregroundStyle(Palette.secondary) }.padding(.vertical, 12)
     }
 }
 struct WorkoutDetail: View {
@@ -201,16 +200,11 @@ struct WorkoutDetail: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Eyebrow(text: "Foco do treino")
                             Text(w.focus).font(.title3.weight(.semibold)).foregroundStyle(Palette.text)
-                            if let info = MuscleGuide.summary(for: w) {
-                                MuscleInfoLines(info: info)
-                            } else if w.id == "tennis" {
-                                Text(MuscleGuide.tennis).font(.subheadline).foregroundStyle(Palette.secondary)
-                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
                         .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
-                        Text("Cerca de \(w.minutes) min\(w.isStrength ? " · descanse 1–2 min entre séries" : "")").foregroundStyle(Palette.secondary).font(.body)
+                        Text("\(w.minutes) min").foregroundStyle(Palette.secondary).font(.body)
                         if !w.exercises.isEmpty {
                             ForEach(w.exercises) { e in
                                 NavigationLink { ExerciseDetail(exercise: e) } label: {
@@ -235,7 +229,6 @@ struct WorkoutDetail: View {
                             }
                         } else { LimeButton(title: "Registrar atividade", icon: "plus") { manual = true } }
                         if w.isStrength { Button("Registrar treino já feito") { manual = true }.font(.body) }
-                        Text("Use cargas confortáveis. Pare se houver dor.").font(.subheadline).foregroundStyle(Palette.secondary)
                     }.padding(24)
                 }.background(Palette.background)
                 .toolbar { if store.data.active?.workoutID != w.id { Button("Editar") { editing = true } } }

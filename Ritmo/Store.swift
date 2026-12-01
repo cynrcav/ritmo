@@ -79,6 +79,14 @@ import AVFoundation
         guard var session = data.active, var entries = session.entries[id], entries.indices.contains(index) else { return }
         edit(&entries[index]); session.entries[id] = entries; data.active = session; save()
     }
+    func addSet(_ id: String) {
+        guard var session = data.active, var entries = session.entries[id], entries.count < 10 else { return }
+        let previousWeight = entries.reversed().first { !$0.weight.isEmpty }?.weight ?? ""
+        entries.append(SetEntry(id: "\(id)-\(entries.count)", weight: previousWeight))
+        session.entries[id] = entries
+        data.active = session
+        save()
+    }
     func toggle(_ e: Exercise, _ index: Int) {
         let completed = !entry(e.id, index).completed
         updateEntry(e.id, index) { $0.completed = completed }
