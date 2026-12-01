@@ -40,7 +40,7 @@ struct ActivityChoice: Codable {
 }
 struct AppData: Codable {
     var workouts: [Workout] = Seed.workouts
-    var planVersion: Int? = 2026112302
+    var planVersion: Int? = Seed.currentPlanVersion
     var history: [Session] = []
     var active: Session?
     var weeklyGoal: Int = 4
@@ -84,6 +84,7 @@ enum TrainingCalendar {
     }
 }
 enum Seed {
+    static let currentPlanVersion = 2026120101
     static func e(_ id: String, _ name: String, _ target: String, _ equipment: String, _ cues: [String]) -> Exercise {
         Exercise(id: id, name: name, sets: 2, target: target, equipment: equipment, cues: cues)
     }
@@ -118,12 +119,15 @@ enum Seed {
     ]
     static let gymExercises: [Exercise] = [
         e("lat-pulldown", "Puxada alta na G4", "8–12", "Life Fitness G4 · polia alta", ["Peça orientação para ajustar o assento e o apoio das coxas.", "Puxe à frente do corpo, sem embalo; não leve a barra atrás da cabeça."]),
-        e("g4-lever-row", "Remada sentada articulada na G4", "8–12", "Life Fitness G4 · braços articulados", ["Peça ao professor para posicionar os braços articulados para a remada.", "Sente-se de frente para o encosto, com o peito apoiado, e puxe os cotovelos para trás sem embalo."]),
+        e("g4-row", "Remada baixa na polia da G4", "8–12", "Life Fitness G4 · polia baixa e apoio dos pés", ["Confirme com o professor a altura da polia e o acessório de pegada.", "Sente-se com os pés apoiados e puxe em direção ao abdômen sem embalo."]),
+        e("g4-lever-row", "Remada sentada articulada na G4", "10–15", "Life Fitness G4 · braços articulados", ["Peça ao professor para posicionar os braços articulados para a remada.", "Sente-se de frente para o encosto, com o peito apoiado, e puxe os cotovelos para trás sem embalo."]),
         e("rear-delt", "Crucifixo inverso com apoio", "10–15", "Halteres e banco inclinado firme", ["Confirme se o banco permite apoiar o peito com segurança.", "Abra os braços com controle, sem encolher os ombros.", "Se o banco não permitir esse apoio, peça uma variação na G4 ao professor."]),
         e("curl", "Rosca de bíceps com halteres", "10–15", "Halteres", ["Mantenha os cotovelos próximos ao corpo.", "Suba e desça sem balançar o tronco."]),
         e("squat", "Agachamento com halter junto ao peito", "8–12", "Halter", ["Segure o halter próximo ao peito e mantenha os pés apoiados.", "Desça com controle em uma amplitude confortável."]),
         e("leg-extension", "Cadeira extensora na G4", "10–15", "Life Fitness G4 · acessório frontal de pernas", ["Peça ao professor para ajustar o eixo ao joelho e o rolo acima dos tornozelos.", "Estenda os joelhos e retorne devagar, sem bater os pesos."]),
         e("bridge", "Ponte de glúteos no chão com carga", "10–15", "Colchonete; halter sobre o quadril quando necessário", ["Mantenha os pés apoiados e eleve o quadril com controle.", "Não arqueie a lombar; proteja o contato do halter com o quadril."]),
+        e("hip-thrust", "Elevação pélvica com apoio no banco", "8–12", "Banco firme e halter", ["Apoie as escápulas em um banco firme e mantenha os pés apoiados.", "Eleve o quadril com controle, sem arquear a lombar; use proteção para o halter."]),
+        e("sumo-squat", "Agachamento sumô com halter", "10–15", "Halter; chão firme", ["Use uma base confortável com os pés afastados e o peso entre as pernas.", "Desça e suba com controle, sem forçar a amplitude."]),
         e("calf", "Panturrilha em pé com apoio", "12–20", "Apoio firme; halter opcional", ["Segure um apoio para manter o equilíbrio.", "Suba e desça os calcanhares com controle."]),
         e("g4-chest-press", "Supino sentado na G4", "8–12", "Life Fitness G4 · braços de empurrar", ["Peça ao professor o ajuste de supino, assento e encosto.", "Empurre e retorne com controle, em amplitude confortável para os ombros."]),
         e("shoulder-press", "Desenvolvimento com halteres", "8–12", "Halteres; banco com encosto opcional", ["Empurre os halteres acima da cabeça sem arquear a lombar.", "Use carga leve e amplitude confortável para os ombros."]),
@@ -140,16 +144,54 @@ enum Seed {
         return result
     }
     static func gym(_ id: String) -> Exercise { gymExercises.first { $0.id == id }! }
+    static func programmed(_ id: String, _ target: String, _ rest: Int, warmup: String? = nil, notes: [String] = []) -> Exercise {
+        var exercise = gym(id)
+        exercise.target = target
+        exercise.restSeconds = rest
+        exercise.cues.append("Use uma carga que permita terminar cada série com 2–3 repetições em reserva.")
+        exercise.cues.append("Ao completar o topo da faixa nas duas séries com técnica estável, aumente a menor carga disponível e volte ao início da faixa.")
+        if id == "hip-thrust" {
+            exercise.cues.append("Após 3–4 semanas, se estiver recuperando bem, considere acrescentar uma terceira série neste exercício.")
+        }
+        if let warmup { exercise.cues.insert(warmup, at: 0) }
+        exercise.cues += notes
+        return exercise
+    }
     static let workouts: [Workout] = [
-        Workout(id: "upper", name: "Superiores A · costas e bíceps", weekday: 2, minutes: 30, kind: "strength", exercises: ["lat-pulldown", "g4-lever-row", "rear-delt", "curl"].map(gym)),
+        Workout(id: "upper", name: "Superiores A · costas e bíceps", weekday: 2, minutes: 45, kind: "strength", exercises: [
+            programmed("lat-pulldown", "8–12", 90, warmup: "Antes do treino: 5–7 min de aquecimento geral e 1–2 séries leves de preparação antes do primeiro exercício de cada grupo; elas não contam como séries de trabalho."),
+            programmed("g4-row", "8–12", 90),
+            programmed("g4-lever-row", "10–15", 90),
+            programmed("curl", "10–15", 60)
+        ]),
         Workout(id: "tennis", name: "Tênis", weekday: 2, minutes: 60, kind: "tennis", exercises: []),
-        Workout(id: "lower-a", name: "Inferiores A · quadríceps e glúteos", weekday: 3, minutes: 45, kind: "strength", exercises: ["squat", "split-squat", "leg-extension", "g4-leg-curl", "calf"].map(gym)),
-        Workout(id: "upper-b", name: "Superiores B · peito, ombros e tríceps", weekday: 4, minutes: 45, kind: "strength", exercises: ["g4-chest-press", "shoulder-press", "lateral-raise", "triceps-pushdown", "bike"].map(gym)),
-        Workout(id: "lower-b", name: "Inferiores B · posterior e glúteos", weekday: 5, minutes: 50, kind: "strength", exercises: ["rdl", "bridge", "split-squat", "g4-leg-curl", "cable-abduction", "calf"].map(gym))
+        Workout(id: "lower-a", name: "Inferiores A · quadríceps e glúteos", weekday: 3, minutes: 50, kind: "strength", exercises: [
+            programmed("squat", "8–12", 120, warmup: "Antes do treino: 5–7 min de aquecimento geral e 1–2 séries leves de preparação antes do primeiro exercício de cada grupo; elas não contam como séries de trabalho.", notes: ["Se o tênis de segunda foi intenso e suas pernas ainda estiverem fatigadas, reduza a carga ou faça 1 série por exercício."]),
+            programmed("split-squat", "8–10 por perna", 120, notes: ["Comece sem carga se necessário e use o banco como apoio."]),
+            programmed("leg-extension", "10–15", 75),
+            programmed("hip-thrust", "8–12", 120, notes: ["Após 3–4 semanas, se estiver recuperando bem, considere acrescentar uma terceira série neste exercício."])
+        ]),
+        Workout(id: "upper-b", name: "Superiores B · peito, ombros e tríceps", weekday: 4, minutes: 50, kind: "strength", exercises: [
+            programmed("g4-chest-press", "8–12", 90, warmup: "Antes do treino: 5–7 min de aquecimento geral e 1–2 séries leves de preparação antes do primeiro exercício de cada grupo; elas não contam como séries de trabalho."),
+            programmed("shoulder-press", "8–12", 90),
+            programmed("lateral-raise", "12–15", 60),
+            programmed("triceps-pushdown", "10–15", 60),
+            gym("bike")
+        ]),
+        Workout(id: "lower-b", name: "Inferiores B · posteriores e glúteos", weekday: 5, minutes: 50, kind: "strength", exercises: [
+            programmed("rdl", "8–12", 120, warmup: "Antes do treino: 5–7 min de aquecimento geral e 1–2 séries leves de preparação antes do primeiro exercício de cada grupo; elas não contam como séries de trabalho."),
+            programmed("g4-leg-curl", "10–15", 75),
+            programmed("hip-thrust", "8–12", 120, notes: ["Após 3–4 semanas, se estiver recuperando bem, considere acrescentar uma terceira série neste exercício."]),
+            programmed("sumo-squat", "10–15", 90)
+        ])
     ]
 
 }
 
+struct ExternalExerciseDemo {
+    let url: URL
+    let note: String
+}
 struct ExerciseVideo: Equatable {
     let youtubeID: String
     let author: String
@@ -174,6 +216,21 @@ enum ExerciseVideos {
         return "Demonstração curta desta variação ainda pendente de conferência."
     }
     static let g4GuideURL = URL(string: "https://www.lifefitness.com.au/sb-assets/292045577297161/x/c0b513725c/gs4-wall-chart.pdf")!
+    static let externalDemos: [String: ExternalExerciseDemo] = [
+        "lat-pulldown": ExternalExerciseDemo(url: URL(string: "https://musclewiki.com/exercise/machine-pulldown")!, note: "Referência externa. Confirme o ajuste do assento e do apoio de coxas na G4."),
+        "g4-row": ExternalExerciseDemo(url: URL(string: "https://musclewiki.com/exercise/machine-seated-cable-row")!, note: "Referência de remada baixa em máquina/cabo; confirme o acessório e a montagem da G4."),
+        "curl": ExternalExerciseDemo(url: URL(string: "https://musclewiki.com/exercise/dumbbell-curl")!, note: "Referência externa de rosca com halteres."),
+        "squat": ExternalExerciseDemo(url: URL(string: "https://musclewiki.com/exercise/dumbbell-goblet-squat")!, note: "Referência externa de agachamento goblet."),
+        "split-squat": ExternalExerciseDemo(url: URL(string: "https://musclewiki.com/exercise/split-squat")!, note: "A demonstração é sem carga e sem apoio; use o banco como apoio, conforme sua ficha."),
+        "leg-extension": ExternalExerciseDemo(url: URL(string: "https://musclewiki.com/exercise/machine-leg-extension")!, note: "Referência externa de extensora; ajuste a máquina ao seu corpo com orientação presencial."),
+        "hip-thrust": ExternalExerciseDemo(url: URL(string: "https://musclewiki.com/exercise/dumbbell-hip-thrust")!, note: "Referência externa de elevação pélvica com banco e halter; use um banco estável."),
+        "g4-chest-press": ExternalExerciseDemo(url: URL(string: "https://musclewiki.com/exercise/machine-chest-press")!, note: "Referência geral de supino em máquina; ajuste a G4 com orientação presencial."),
+        "shoulder-press": ExternalExerciseDemo(url: URL(string: "https://musclewiki.com/exercise/dumbbell-seated-overhead-press")!, note: "Referência externa de desenvolvimento sentado com halteres."),
+        "lateral-raise": ExternalExerciseDemo(url: URL(string: "https://musclewiki.com/exercise/dumbbell-lateral-raise")!, note: "Referência externa de elevação lateral com halteres."),
+        "triceps-pushdown": ExternalExerciseDemo(url: URL(string: "https://musclewiki.com/exercise/cable-bar-pushdown")!, note: "A demonstração usa barra; confirme o acessório e a montagem da G4."),
+        "rdl": ExternalExerciseDemo(url: URL(string: "https://musclewiki.com/exercise/dumbbell-romanian-deadlift")!, note: "Referência externa de levantamento romeno com halteres."),
+        "g4-leg-curl": ExternalExerciseDemo(url: URL(string: "https://musclewiki.com/exercise/machine-seated-leg-curl")!, note: "A referência mostra uma flexora sentada; sua ficha usa flexão em pé na G4. Peça ao professor para demonstrar a montagem correta.")
+    ]
     static let catalog: [String: ExerciseVideo] = [
         "shoulder-press": ExerciseVideo(youtubeID: "jraV0LeBqN4", author: "Dudu Personal Fit", seconds: 19, published: "2025-08-14", note: "Demonstração sentada com halteres e encosto."),
         "g4-lever-row": ExerciseVideo(youtubeID: "4dQfq6A13LQ", author: "US Fitness Products · Life Fitness G4", seconds: 19, startSeconds: 19, endSeconds: 38, published: "2025-06-05", note: "Remada nos braços articulados da própria G4. Esta variação substitui a remada na polia baixa da ficha anterior."),
@@ -315,6 +372,18 @@ extension AppData {
         activityChoice = nil
         sequenceChoice = nil
         planVersion = 2026112302
+        return true
+    }
+
+    /// Replace only the four built-in workout cards from the current plan version onward.
+    @discardableResult mutating func migrateTreininhosPlan() -> Bool {
+        guard planVersion == 2026112302, active == nil else { return false }
+        let planIDs = Set(["upper", "lower-a", "lower-b", "upper-b", "tennis"])
+        let custom = workouts.filter { !planIDs.contains($0.id) }
+        workouts = Seed.workouts + custom
+        activityChoice = nil
+        sequenceChoice = nil
+        planVersion = Seed.currentPlanVersion
         return true
     }
 }
