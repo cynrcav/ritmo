@@ -18,6 +18,20 @@ struct Workout: Codable, Identifiable, Equatable {
     var kind: String
     var exercises: [Exercise]
     var isStrength: Bool { kind == "strength" }
+    var focus: String {
+        switch id {
+        case "upper": return "Costas e bíceps"
+        case "lower-a": return "Quadríceps e glúteos"
+        case "upper-b": return "Peito, ombros e tríceps"
+        case "lower-b": return "Posteriores de coxa e glúteos"
+        case "tennis": return "Tênis em quadra"
+        default:
+            let areas = ExerciseArea.allCases.filter { area in
+                exercises.contains { ExerciseLibrary.area(for: $0.id) == area }
+            }
+            return areas.isEmpty ? (isStrength ? "Força" : name) : areas.map(\.rawValue).joined(separator: " e ")
+        }
+    }
 }
 struct SetEntry: Codable, Identifiable, Equatable {
     var id: String
