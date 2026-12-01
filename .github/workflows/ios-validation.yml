@@ -1,9 +1,6 @@
 name: iOS validation
 
 on:
-  push:
-    branches:
-      - feature/treininhos-workout-plan
   pull_request:
     branches:
       - main
