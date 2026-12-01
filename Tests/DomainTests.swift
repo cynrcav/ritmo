@@ -32,11 +32,19 @@ import Foundation
         let e = workout.exercises[0]
         store.updateEntry(e.id, 0) { $0.weight = "6,5"; $0.reps = "10" }
         store.toggle(e, 0)
+        store.addSet(e.id)
+        assert(store.data.active?.entries[e.id]?.count == e.sets + 1)
+        assert(store.data.workouts.first { $0.id == workout.id }?.exercises[0].sets == e.sets, "Extra sets must not change the plan")
+        assert(store.entry(e.id, e.sets).weight == "6,5" && !store.entry(e.id, e.sets).completed)
+        store.updateEntry(e.id, e.sets) { $0.reps = "12" }
+        store.toggle(e, e.sets)
         let reloaded = TrainingStore(directory: tmp)
         assert(reloaded.entry(e.id,0).weight == "6,5" && reloaded.entry(e.id,0).completed)
+        assert(reloaded.data.active?.entries[e.id]?.count == e.sets + 1 && reloaded.entry(e.id, e.sets).reps == "12")
         assert(reloaded.data.restDeadline != nil)
         reloaded.finish(minutes: 38)
         assert(reloaded.data.active == nil && reloaded.data.history.count == 1 && reloaded.data.restDeadline == nil)
+        assert(reloaded.data.history[0].entries[e.id]?.count == e.sets + 1)
         reloaded.start(workout)
         assert(reloaded.entry(e.id,0).weight == "6,5" && !reloaded.entry(e.id,0).completed, "Reuse last load without pre-completing sets")
         reloaded.discard()
@@ -57,6 +65,7 @@ import Foundation
         let preserved = try Data(contentsOf: corruptFile)
         assert(preserved == badData, "Corrupt data must not be silently overwritten")
         let catalog = restored.exerciseCatalog
+        assert(catalog.first { $0.id == "calf" }?.name != nil, "Historic calf entries need a localized name")
         assert(Set(catalog.map(\.id)).count == catalog.count)
         assert(catalog.allSatisfy { ExerciseLibrary.area(for: $0.id) != nil })
         assert(ExerciseArea.allCases.allSatisfy { area in catalog.contains { ExerciseLibrary.area(for: $0.id) == area } })

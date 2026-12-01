@@ -42,20 +42,9 @@ struct ExerciseDetail: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Eyebrow(text: isReference ? "Biblioteca de exercícios" : "Execução do movimento")
                 EditorialTitle(text: exercise.name)
-                if let info = MuscleGuide.exercises[exercise.id] {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Eyebrow(text: "Músculos trabalhados")
-                        MuscleInfoLines(info: info)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
-                    .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
-                }
                 if let url = store.videoURL(exercise.id) {
                     LocalVideo(url: url).id("\(exercise.id)-\(store.videoRevision)")
-                    Label("Salvo no iPhone · disponível offline", systemImage: "checkmark.circle").font(.subheadline).foregroundStyle(Palette.lime)
                 } else if let video = exercise.video {
                     if showOnlineVideo {
                         YouTubeVideo(video: video)
@@ -65,63 +54,75 @@ struct ExerciseDetail: View {
                         Button { showOnlineVideo = true } label: {
                             VStack(spacing: 14) {
                                 Image(systemName: "play.circle.fill").font(.system(size: 44))
-                                Text("Assistir demonstração").font(.headline)
-                                Text(video.formatLabel).font(.subheadline)
+                                Text("Ver demonstração").font(.headline)
                             }.frame(maxWidth: .infinity).padding(30)
                                 .foregroundStyle(Palette.lime)
                                 .background(Palette.card, in: RoundedRectangle(cornerRadius: 18))
                         }.buttonStyle(.plain)
                     }
-                    Label("YouTube · precisa de internet", systemImage: "wifi").font(.subheadline).foregroundStyle(Palette.secondary)
-                    Text(video.author).font(.subheadline).foregroundStyle(Palette.secondary)
-                    if let published = video.published { Text("Publicado em " + published).font(.subheadline).foregroundStyle(Palette.secondary) }
-                    if let note = video.note { Text(note).font(.subheadline).foregroundStyle(Palette.secondary) }
-                } else if !["easy-cardio", "bike"].contains(exercise.id),
-                          ExerciseVideos.externalDemos[exercise.id] == nil {
-                    Text(ExerciseVideos.pendingMessage(for: exercise.id)).font(.subheadline).foregroundStyle(Palette.secondary)
+                } else if let demo = ExerciseVideos.externalDemos[exercise.id] {
+                    Link(destination: demo.url) {
+                        VStack(spacing: 14) {
+                            Image(systemName: "play.circle.fill").font(.system(size: 44))
+                            Text("Ver demonstração").font(.headline)
+                        }.frame(maxWidth: .infinity).padding(30)
+                            .foregroundStyle(Palette.lime)
+                            .background(Palette.card, in: RoundedRectangle(cornerRadius: 18))
+                    }.buttonStyle(.plain)
                 }
-                if ExerciseVideos.g4IDs.contains(exercise.id) {
-                    Link("Guia ilustrado da G4 · fabricante", destination: ExerciseVideos.g4GuideURL).font(.body)
+                if let info = MuscleGuide.exercises[exercise.id] {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Eyebrow(text: "Músculos")
+                        MuscleInfoLines(info: info)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                    .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
                 }
-                if let video = exercise.video {
-                    Link(destination: video.watchURL) { Label("Abrir no YouTube", systemImage: "arrow.up.right.square") }.font(.body)
+                let planned: Exercise? = isReference ? store.uniqueExercises.first(where: { $0.id == exercise.id }) : exercise
+                if let planned {
+                    HStack {
+                        stat("\(planned.sets)", exercise.id == "bike" ? "etapa" : "séries")
+                        Spacer()
+                        stat(planned.target, "repetições / tempo")
+                    }
+                    .padding(20)
+                    .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
                 }
-                if let demo = ExerciseVideos.externalDemos[exercise.id] {
-                    Link(destination: demo.url) { Label("Demonstração externa · MuscleWiki", systemImage: "arrow.up.right.square") }.font(.body)
-                    Text(demo.note).font(.subheadline).foregroundStyle(Palette.secondary)
+                if exercise.video != nil || ExerciseVideos.externalDemos[exercise.id] != nil || ExerciseVideos.g4IDs.contains(exercise.id) || !["easy-cardio", "bike"].contains(exercise.id) {
+                    DisclosureGroup("Mais opções") {
+                        VStack(alignment: .leading, spacing: 16) {
+                            if let video = exercise.video {
+                                Link("Abrir no YouTube", destination: video.watchURL)
+                                if let note = video.note { Text(note) }
+                            }
+                            if let demo = ExerciseVideos.externalDemos[exercise.id] {
+                                if exercise.video != nil { Link("Ver no MuscleWiki", destination: demo.url) }
+                                Text(demo.note)
+                            }
+                            if ExerciseVideos.g4IDs.contains(exercise.id) {
+                                Link("Guia da G4", destination: ExerciseVideos.g4GuideURL)
+                            }
+                            Text(exercise.equipment)
+                            ForEach(exercise.cues, id: \.self) { cue in Text(cue) }
+                            if !["easy-cardio", "bike"].contains(exercise.id) {
+                                Button(store.videoURL(exercise.id) == nil ? "Importar vídeo" : "Trocar vídeo") { importing = true }
+                                TextField("Link direto para MP4", text: $downloadLink)
+                                    .textContentType(.URL).keyboardType(.URL)
+                                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                Button(downloading ? "Baixando…" : "Baixar MP4") {
+                                    downloading = true
+                                    Task {
+                                        if await store.downloadVideo(downloadLink, id: exercise.id) { downloadLink = "" }
+                                        downloading = false
+                                    }
+                                }.disabled(downloading || downloadLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            }
+                        }.padding(.top, 12)
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.secondary)
                 }
-                if !["easy-cardio", "bike"].contains(exercise.id) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Vídeo offline").font(.headline)
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Importe um MP4 ou baixe pelo link direto do arquivo (até 30 MB).").font(.subheadline).foregroundStyle(Palette.secondary)
-                            Button(store.videoURL(exercise.id) == nil ? "Importar MP4" : "Substituir MP4") { importing = true }.font(.body)
-                            TextField("https://…/video.mp4", text: $downloadLink).textContentType(.URL).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                            Button(downloading ? "Baixando…" : "Baixar vídeo") {
-                                downloading = true
-                                Task {
-                                    if await store.downloadVideo(downloadLink, id: exercise.id) { downloadLink = "" }
-                                    downloading = false
-                                }
-                            }.disabled(downloading || downloadLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                            Text("Links de páginas do YouTube não são arquivos de vídeo.").font(.subheadline).foregroundStyle(Palette.secondary)
-                        }.padding(.top, 8)
-                    }.font(.body)
-                }
-                if isReference {
-                    VStack(alignment: .leading, spacing: 10) {
-                        if let area = ExerciseLibrary.area(for: exercise.id) { Text(area.rawValue).font(.headline).foregroundStyle(Palette.lime) }
-                        let workouts = store.data.workouts.filter { $0.exercises.contains { $0.id == exercise.id } }
-                        Text(workouts.isEmpty ? "Fora do seu plano" : "No seu plano: " + workouts.map(\.name).joined(separator: ", ")).font(.body)
-                        Text("Séries e cargas ficam na ficha de treino.").font(.subheadline).foregroundStyle(Palette.secondary)
-                    }.padding(20).frame(maxWidth: .infinity, alignment: .leading).background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
-                } else {
-                HStack { stat("\(exercise.sets)", exercise.id == "bike" ? "etapa" : "séries"); Spacer(); stat(exercise.target, "repetições / tempo") }.padding(20).background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
-                }
-                Label(exercise.equipment, systemImage: "dumbbell").font(.body).foregroundStyle(Palette.secondary)
-                Eyebrow(text: "Pontos de atenção")
-                ForEach(exercise.cues, id: \.self) { cue in Label(cue, systemImage: "checkmark").font(.body).fixedSize(horizontal: false, vertical: true) }
-                Text("Pare se houver dor.").font(.subheadline).foregroundStyle(Palette.secondary)
             }.padding(24)
         }.background(Palette.background).navigationBarTitleDisplayMode(.inline)
             .fileImporter(isPresented: $importing, allowedContentTypes: [.mpeg4Movie], allowsMultipleSelection: false) { result in
@@ -147,10 +148,11 @@ struct SessionView: View {
                 Text("\(completed) de \(total) séries concluídas").font(.body).foregroundStyle(Palette.secondary)
                 RestTimer()
                 ForEach(workout.exercises) { e in
+                    let setCount = store.data.active?.entries[e.id]?.count ?? e.sets
                     VStack(alignment: .leading, spacing: 15) {
-                        NavigationLink { ExerciseDetail(exercise: e) } label: { ExerciseRow(exercise: e) }.buttonStyle(.plain)
+                        NavigationLink { ExerciseDetail(exercise: e) } label: { ExerciseRow(exercise: e, setCount: setCount) }.buttonStyle(.plain)
                         HStack { Text(e.id == "bike" ? "Etapa" : "Série").frame(width: 40); if e.id != "bike" { Text("kg").frame(maxWidth: .infinity) }; Text(e.id == "bike" ? "Minutos" : "Reps / s").frame(maxWidth: .infinity); Text("Feito").frame(width: 44) }.font(.subheadline).foregroundStyle(Palette.secondary)
-                        ForEach(0..<e.sets, id: \.self) { i in
+                        ForEach(0..<setCount, id: \.self) { i in
                             HStack {
                                 Text("\(i+1)").frame(width: 40)
                                 if e.id != "bike" {
@@ -159,6 +161,14 @@ struct SessionView: View {
                                 TextField("—", text: Binding(get: { store.entry(e.id,i).reps }, set: { v in store.updateEntry(e.id,i) { $0.reps = v } })).keyboardType(.numberPad).multilineTextAlignment(.center).textFieldStyle(.roundedBorder).accessibilityLabel(e.id == "bike" ? "Minutos de bicicleta" : "Repetições ou segundos, \(e.name), série \(i+1)")
                                 Button { store.toggle(e,i) } label: { Image(systemName: store.entry(e.id,i).completed ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(store.entry(e.id,i).completed ? Palette.lime : Palette.secondary).frame(width: 44, height: 44) }.accessibilityLabel("\(store.entry(e.id,i).completed ? "Desmarcar" : "Concluir") série \(i+1) de \(e.name)")
                             }
+                        }
+                        if e.id != "bike" && setCount < 10 {
+                            Button { store.addSet(e.id) } label: {
+                                Label("Adicionar série", systemImage: "plus.circle")
+                            }
+                            .font(.subheadline)
+                            .foregroundStyle(Palette.lime)
+                            .accessibilityLabel("Adicionar série a \(e.name)")
                         }
                     }.padding(16).background(Palette.card, in: RoundedRectangle(cornerRadius: 18))
                 }
