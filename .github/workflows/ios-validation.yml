@@ -1,0 +1,24 @@
+name: iOS validation
+
+on:
+  push:
+    branches:
+      - feature/treininhos-workout-plan
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: macos-26
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Run domain tests
+        run: ./test.sh
+      - name: Build iOS app without signing
+        run: xcodebuild -project Ritmo.xcodeproj -scheme Ritmo -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
