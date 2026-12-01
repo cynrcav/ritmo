@@ -2,6 +2,20 @@
 
 Primeira versão nativa em SwiftUI, para iOS 17 ou superior. Visual preto carbono com verde lima. Sem dependências externas, login ou backend.
 
+## Instalar a versão mais recente no próprio iPhone
+
+Em um **Mac com Xcode completo**, entre na sua conta Apple em Xcode > Settings > Accounts. Na primeira instalação, conecte e desbloqueie o iPhone, confirme “Confiar neste computador” e ative Ajustes > Privacidade e Segurança > Modo de Desenvolvedor. O Xcode precisa reconhecer o aparelho e configurar a assinatura automática do projeto com sua equipe Apple. Uma conta Apple gratuita serve para testar no próprio iPhone, mas a autorização expira em sete dias e exige nova instalação.
+
+Depois da preparação inicial, dentro do repositório, execute:
+
+```sh
+bash ./install-iphone.sh
+```
+
+O script baixa a `main` mais recente para uma pasta temporária, compila com assinatura de desenvolvimento e instala no único iPhone conectado. Ele não modifica sua cópia local do código e não apaga o app ou seus dados. Se houver mais de um iPhone, use `RITMO_DEVICE_ID=<identificador> bash ./install-iphone.sh`; os identificadores aparecem na mensagem do script. Se sua equipe Apple for diferente da que consta no projeto, use `RITMO_TEAM_ID=<id-da-equipe> bash ./install-iphone.sh`. A instalação pode ser recusada pelo iOS se o app existente tiver outra assinatura; nesse caso, preserve os dados antes de considerar uma reinstalação.
+
+Este fluxo instala no aparelho ligado ao Mac. O build sem assinatura do GitHub Actions não pode ser instalado diretamente no iPhone.
+
 ## Plano vigente · Treininhos · 1/12/2026
 
 Este plano substitui a ficha de quatro dias de 23/11/2026. Tênis continua separado, na segunda-feira e em outro horário. A ficha começa com duas séries de trabalho por exercício; séries leves de preparação não contam.
