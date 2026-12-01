@@ -34,12 +34,19 @@ struct Session: Codable, Identifiable, Equatable {
     var durationMinutes: Int = 0
     var entries: [String: [SetEntry]] = [:]
 }
+struct ActivityChoice: Codable {
+    var date: Date
+    var workoutID: String? // nil represents an explicit rest day.
+}
 struct AppData: Codable {
     var workouts: [Workout] = Seed.workouts
+    var planVersion: Int? = 2026112302
     var history: [Session] = []
     var active: Session?
     var weeklyGoal: Int = 4
     var restDeadline: Date?
+    var activityChoice: ActivityChoice?
+    var sequenceChoice: ActivityChoice?
 }
 enum TrainingCalendar {
     static var calendar: Calendar {
@@ -91,7 +98,7 @@ enum Seed {
         Exercise(id: "hip-flexor", name: "Flexores do quadril em meio-ajoelhado", sets: 1, target: "20–30 s por lado", equipment: "Colchonete para apoiar o joelho", cues: ["Apoie um joelho e deixe o outro pé à frente.", "Mantenha o tronco estável e não arqueie a lombar para aumentar o alongamento."], restSeconds: 0),
         Exercise(id: "calf-stretch", name: "Alongamento de panturrilha na parede", sets: 1, target: "20–30 s por lado", equipment: "Parede", cues: ["O vídeo demonstra a ponta do pé contra a parede, com o joelho estendido.", "Incline-se apenas até uma tensão suave, sem dor."], restSeconds: 0)
     ]
-    static let workouts: [Workout] = [
+    static let legacyWorkouts: [Workout] = [
         Workout(id: "tennis", name: "Tênis", weekday: 2, minutes: 60, kind: "tennis", exercises: []),
         Workout(id: "upper", name: "Superiores + core", weekday: 3, minutes: 40, kind: "strength", exercises: [row, press,
             e("lateral-raise", "Elevação lateral", "10–12", "Halteres leves", ["Eleve os braços apenas em uma amplitude confortável.", "Evite embalo e mantenha os ombros relaxados."]),
@@ -109,27 +116,85 @@ enum Seed {
             e("bench-squat", "Agachamento até o banco", "10–12", "Banco firme e halter", ["Encoste no banco suavemente, sem se jogar.", "Mantenha os pés apoiados e levante com controle."]),
             e("side-lunge", "Afundo lateral", "6–8 por lado", "Área livre; sem peso inicialmente", ["Dê um passo lateral e leve o quadril para trás.", "Use uma amplitude confortável e volte com controle."]), calf])
     ]
+    static let gymExercises: [Exercise] = [
+        e("lat-pulldown", "Puxada alta na G4", "8–12", "Life Fitness G4 · polia alta", ["Peça orientação para ajustar o assento e o apoio das coxas.", "Puxe à frente do corpo, sem embalo; não leve a barra atrás da cabeça."]),
+        e("g4-lever-row", "Remada sentada articulada na G4", "8–12", "Life Fitness G4 · braços articulados", ["Peça ao professor para posicionar os braços articulados para a remada.", "Sente-se de frente para o encosto, com o peito apoiado, e puxe os cotovelos para trás sem embalo."]),
+        e("rear-delt", "Crucifixo inverso com apoio", "10–15", "Halteres e banco inclinado firme", ["Confirme se o banco permite apoiar o peito com segurança.", "Abra os braços com controle, sem encolher os ombros.", "Se o banco não permitir esse apoio, peça uma variação na G4 ao professor."]),
+        e("curl", "Rosca de bíceps com halteres", "10–15", "Halteres", ["Mantenha os cotovelos próximos ao corpo.", "Suba e desça sem balançar o tronco."]),
+        e("squat", "Agachamento com halter junto ao peito", "8–12", "Halter", ["Segure o halter próximo ao peito e mantenha os pés apoiados.", "Desça com controle em uma amplitude confortável."]),
+        e("leg-extension", "Cadeira extensora na G4", "10–15", "Life Fitness G4 · acessório frontal de pernas", ["Peça ao professor para ajustar o eixo ao joelho e o rolo acima dos tornozelos.", "Estenda os joelhos e retorne devagar, sem bater os pesos."]),
+        e("bridge", "Ponte de glúteos no chão com carga", "10–15", "Colchonete; halter sobre o quadril quando necessário", ["Mantenha os pés apoiados e eleve o quadril com controle.", "Não arqueie a lombar; proteja o contato do halter com o quadril."]),
+        e("calf", "Panturrilha em pé com apoio", "12–20", "Apoio firme; halter opcional", ["Segure um apoio para manter o equilíbrio.", "Suba e desça os calcanhares com controle."]),
+        e("g4-chest-press", "Supino sentado na G4", "8–12", "Life Fitness G4 · braços de empurrar", ["Peça ao professor o ajuste de supino, assento e encosto.", "Empurre e retorne com controle, em amplitude confortável para os ombros."]),
+        e("shoulder-press", "Desenvolvimento com halteres", "8–12", "Halteres; banco com encosto opcional", ["Empurre os halteres acima da cabeça sem arquear a lombar.", "Use carga leve e amplitude confortável para os ombros."]),
+        e("lateral-raise", "Elevação lateral com halteres", "10–15", "Halteres leves", ["Eleve os braços com controle em amplitude confortável.", "Evite embalo e não encolha os ombros."]),
+        e("triceps-pushdown", "Tríceps na polia alta", "10–15", "G4 · polia alta e acessório adequado", ["Confirme o acessório e a montagem com o professor.", "Estenda os cotovelos com os braços próximos ao tronco, sem embalo."]),
+        e("rdl", "Terra romeno com halteres", "8–12", "Halteres", ["Aprenda o movimento com o professor antes de aumentar a carga.", "Leve o quadril para trás com joelhos levemente flexionados e halteres próximos às pernas.", "Não force a profundidade; interrompa se a dor posterior voltar."]),
+        e("split-squat", "Agachamento dividido com apoio", "8–12 por perna", "Apoio firme; halter opcional", ["Mantenha os dois pés no chão em posição afastada, um à frente do outro.", "Use uma mão como apoio e desça com controle; comece sem peso."]),
+        e("cable-abduction", "Abdução de quadril na polia baixa", "12–20 por perna", "G4 · polia baixa e tornozeleira", ["Confirme a tornozeleira e a montagem com o professor; use apoio firme.", "Afaste a perna para o lado sem inclinar o tronco ou girar o quadril.", "Se não houver tornozeleira adequada, faça abdução deitada de lado, com orientação do professor."]),
+        e("g4-leg-curl", "Flexão de joelho em pé na G4", "10–15 por perna", "Life Fitness G4 · acessório frontal de pernas", ["Confirme com o professor a montagem para flexão de joelho em pé.", "Dobre um joelho contra o rolo sem mover o quadril; retorne com controle."]),
+        Exercise(id: "bike", name: "Bicicleta ergométrica", sets: 1, target: "10 min; até 15 min conforme recuperação", equipment: "Bicicleta ergométrica", cues: ["Faça depois dos exercícios de superiores, sentado e em ritmo constante.", "Resistência leve a moderada: consiga conversar; sem tiros ou carga alta.", "Comece com 10 minutos e aumente apenas se recuperar bem para inferiores no dia seguinte."], restSeconds: 0)
+    ].map { exercise in
+        var result = exercise
+        if ExerciseLibrary.lowerIDs.contains(exercise.id) { result.restSeconds = 120 }
+        return result
+    }
+    static func gym(_ id: String) -> Exercise { gymExercises.first { $0.id == id }! }
+    static let workouts: [Workout] = [
+        Workout(id: "upper", name: "Superiores A · costas e bíceps", weekday: 2, minutes: 30, kind: "strength", exercises: ["lat-pulldown", "g4-lever-row", "rear-delt", "curl"].map(gym)),
+        Workout(id: "tennis", name: "Tênis", weekday: 2, minutes: 60, kind: "tennis", exercises: []),
+        Workout(id: "lower-a", name: "Inferiores A · quadríceps e glúteos", weekday: 3, minutes: 45, kind: "strength", exercises: ["squat", "split-squat", "leg-extension", "g4-leg-curl", "calf"].map(gym)),
+        Workout(id: "upper-b", name: "Superiores B · peito, ombros e tríceps", weekday: 4, minutes: 45, kind: "strength", exercises: ["g4-chest-press", "shoulder-press", "lateral-raise", "triceps-pushdown", "bike"].map(gym)),
+        Workout(id: "lower-b", name: "Inferiores B · posterior e glúteos", weekday: 5, minutes: 50, kind: "strength", exercises: ["rdl", "bridge", "split-squat", "g4-leg-curl", "cable-abduction", "calf"].map(gym))
+    ]
+
 }
 
 struct ExerciseVideo: Equatable {
     let youtubeID: String
     let author: String
-    let seconds: Int
-    var watchURL: URL { URL(string: "https://www.youtube.com/watch?v=" + youtubeID)! }
+    let seconds: Int?
+    var startSeconds: Int = 0
+    var endSeconds: Int? = nil
+    var published: String? = nil
+    var note: String? = nil
+    var formatLabel: String { seconds.map { "YouTube · cerca de \($0) s" } ?? "YouTube" }
+    var embedURL: String {
+        var value = "https://www.youtube.com/embed/" + youtubeID + "?playsinline=1&rel=0"
+        if startSeconds > 0 { value += "&start=\(startSeconds)" }
+        if let endSeconds { value += "&end=\(endSeconds)" }
+        return value
+    }
+    var watchURL: URL { URL(string: "https://www.youtube.com/watch?v=" + youtubeID + (startSeconds > 0 ? "&t=\(startSeconds)s" : ""))! }
 }
 enum ExerciseVideos {
+    static let g4IDs: Set<String> = ["lat-pulldown", "g4-row", "g4-lever-row", "g4-chest-press", "leg-extension", "g4-leg-curl"]
+    static func pendingMessage(for id: String) -> String {
+        if g4IDs.contains(id) { return "Vídeo da G4 pendente: ainda não foi confirmada uma demonstração curta deste exercício no mesmo modelo." }
+        return "Demonstração curta desta variação ainda pendente de conferência."
+    }
+    static let g4GuideURL = URL(string: "https://www.lifefitness.com.au/sb-assets/292045577297161/x/c0b513725c/gs4-wall-chart.pdf")!
     static let catalog: [String: ExerciseVideo] = [
+        "shoulder-press": ExerciseVideo(youtubeID: "jraV0LeBqN4", author: "Dudu Personal Fit", seconds: 19, published: "2025-08-14", note: "Demonstração sentada com halteres e encosto."),
+        "g4-lever-row": ExerciseVideo(youtubeID: "4dQfq6A13LQ", author: "US Fitness Products · Life Fitness G4", seconds: 19, startSeconds: 19, endSeconds: 38, published: "2025-06-05", note: "Remada nos braços articulados da própria G4. Esta variação substitui a remada na polia baixa da ficha anterior."),
+        "rear-delt": ExerciseVideo(youtubeID: "BVN_szsXXHo", author: "Academia Vida Fit BG", seconds: 7, published: "2025-04-26", note: "Demonstração com peito apoiado em banco inclinado. Confirme o ajuste do seu banco com o professor."),
+        "split-squat": ExerciseVideo(youtubeID: "mVZHMkIX59k", author: "Jé Freitas Trainer", seconds: 13, published: "2024-11-01", note: "Demonstração no chão com apoio das mãos. Comece sem carga; este clipe é de 2024."),
+        "cable-abduction": ExerciseVideo(youtubeID: "Q7PT_5k4q9I", author: "Panobianco Academia · Fast Fit", seconds: 44, startSeconds: 19, endSeconds: 63, published: "2025-08-02", note: "Trecho com montagem, postura e movimento em polia baixa de outro modelo. Confirme a tornozeleira e a montagem da G4 com o professor."),
+        "leg-extension": ExerciseVideo(youtubeID: "4dQfq6A13LQ", author: "US Fitness Products · Life Fitness G4", seconds: 9, startSeconds: 60, endSeconds: 69, published: "2025-06-05", note: "Trecho do tutorial da própria G4. O player abre no exercício; o link externo abre o vídeo completo nesse ponto."),
+        "g4-leg-curl": ExerciseVideo(youtubeID: "4dQfq6A13LQ", author: "US Fitness Products · Life Fitness G4", seconds: 22, startSeconds: 78, endSeconds: 100, published: "2025-06-05", note: "Trecho do tutorial da própria G4. O player abre no exercício; o link externo abre o vídeo completo nesse ponto."),
+        "g4-chest-press": ExerciseVideo(youtubeID: "4dQfq6A13LQ", author: "US Fitness Products · Life Fitness G4", seconds: 22, startSeconds: 38, endSeconds: 60, published: "2025-06-05", note: "Trecho do tutorial da própria G4. O player abre no exercício; o link externo abre o vídeo completo nesse ponto."),
+        "lat-pulldown": ExerciseVideo(youtubeID: "4dQfq6A13LQ", author: "US Fitness Products · Life Fitness G4", seconds: 16, startSeconds: 218, endSeconds: 234, published: "2025-06-05", note: "Trecho do tutorial da própria G4. O player abre no exercício; o link externo abre o vídeo completo nesse ponto."),
+        "triceps-pushdown": ExerciseVideo(youtubeID: "oNfGj0QtT9Q", author: "BlueFit · Leandro Twin", seconds: 11, published: "2025-05-08", note: "Referência com corda em outra polia; os ajustes da G4 devem ser mostrados pelo professor."),
         "row": ExerciseVideo(youtubeID: "mQ8Sy2NnXCk", author: "Gustavo Haziel · Atleta Real", seconds: 24),
         "press": ExerciseVideo(youtubeID: "-Q4QcFAn51M", author: "Laércio Refundini", seconds: 25),
-        "lateral-raise": ExerciseVideo(youtubeID: "di4CCpLzsY0", author: "Uplift Fitness", seconds: 6),
-        "curl": ExerciseVideo(youtubeID: "BXBCnEbnH60", author: "Ricardo Cipolli · animação", seconds: 6),
+        "lateral-raise": ExerciseVideo(youtubeID: "8nrZTYVGJC4", author: "Renato Dutra", seconds: 14, published: "2025-01-30", note: "Demonstração em pé com halteres."),
+        "curl": ExerciseVideo(youtubeID: "V8FilyofgxY", author: "Dudu Personal Fit", seconds: 16, published: "2025-04-26", note: "Demonstração com halteres."),
         "side-plank": ExerciseVideo(youtubeID: "9MUan_PQhtk", author: "Paulo Gularte", seconds: 12),
         "dead-bug": ExerciseVideo(youtubeID: "UvWw8XZ3nzs", author: "Gustavo Haziel · Atleta Real", seconds: 20),
-        "squat": ExerciseVideo(youtubeID: "NxBpiM7NJ0A", author: "Manuel Fonseca", seconds: 8),
-        "rdl": ExerciseVideo(youtubeID: "hnqu0h37aRA", author: "Thiago · Dr. Exercício", seconds: 13),
-        "split-squat": ExerciseVideo(youtubeID: "01TzrAkQ9ho", author: "Xtreme Consultoria Esportiva", seconds: 19),
-        "calf": ExerciseVideo(youtubeID: "qYVo2f2ZKRU", author: "Mayara Moraes", seconds: 10),
-        "bridge": ExerciseVideo(youtubeID: "fd3ZKI9W_S4", author: "Soul Fitness Vacaria", seconds: 12),
+        "squat": ExerciseVideo(youtubeID: "K2Erw1hNijw", author: "DUIN Sports Club", seconds: 53, published: "2025-05-29", note: "O vídeo usa apoio sob os calcanhares; sua ficha é no chão, com os pés apoiados. Peça ao professor para conferir a execução."),
+        "rdl": ExerciseVideo(youtubeID: "3womIwZWNUo", author: "Marombaniacos · animação", seconds: 30, published: "2025-07-28", note: "Demonstração animada com halteres."),
+        "calf": ExerciseVideo(youtubeID: "0oOlvqnoF3g", author: "Lift Together", seconds: 43, published: "2025-08-25", note: "O vídeo usa uma base elevada; comece no chão com apoio firme, como indica sua ficha."),
+        "bridge": ExerciseVideo(youtubeID: "R1OXPHRqehw", author: "Cleveland Clinic · Katie Lawton", seconds: 36, published: "2025-08-01", note: "Demonstração sem carga. O halter é uma progressão a ajustar com o professor."),
         "bench-squat": ExerciseVideo(youtubeID: "6B04mSVq4qc", author: "Ethos Performance Group", seconds: 13),
         "side-lunge": ExerciseVideo(youtubeID: "Dp6Vpa8wvB8", author: "Treinador Marcos Jesus", seconds: 8),
         "ankle-wall": ExerciseVideo(youtubeID: "1fv_S05F0As", author: "Janaina Borges Personal", seconds: 27),
@@ -164,6 +229,7 @@ enum ExerciseLibrary {
         Exercise(id: id, name: name, sets: 2, target: "A definir no treino", equipment: equipment, cues: cues)
     }
     static let extra: [Exercise] = [
+        reference("g4-row", "Remada na polia baixa da G4", "G4 · polia baixa e apoio dos pés", ["Variação da ficha anterior; confirme montagem e apoios com o professor."]),
         reference("sumo-squat", "Agachamento sumô com halter", "Halter; chão firme", ["Variação com os pés mais afastados e o peso entre as pernas.", "A gravação mostra uma versão elevada; esta ficha descreve a versão no chão."]),
         reference("cable-abduction", "Abdução de quadril na polia", "Polia baixa e tornozeleira", ["Movimento da perna para o lado, com o tronco estável.", "É diferente do coice, em que a perna se desloca para trás."]),
         reference("leg-extension", "Cadeira extensora", "Máquina extensora", ["Movimento de extensão dos joelhos na posição sentada.", "Ajuste o equipamento ao seu corpo com orientação presencial."]),
@@ -177,16 +243,17 @@ enum ExerciseLibrary {
         reference("cat-cow", "Mobilidade da coluna em quatro apoios", "Colchonete", ["Alternância suave entre arredondar e estender a coluna.", "Faça o movimento lentamente, em amplitude confortável."]),
         reference("thoracic-rotation", "Rotação torácica deitado de lado", "Colchonete", ["Movimento de abrir o braço e girar a parte superior do tronco.", "Mantenha os joelhos apoiados e use amplitude confortável."])
     ]
-    static let all: [Exercise] = Seed.workouts.flatMap(\.exercises).reduce(into: []) { result, item in
+    static let all: [Exercise] = (Seed.workouts.flatMap(\.exercises) + Seed.legacyWorkouts.flatMap(\.exercises) + extra).reduce(into: []) { result, item in
         if !result.contains(where: { $0.id == item.id }) { result.append(item) }
-    } + extra
+    }
 
+    static let lowerIDs = ["squat", "rdl", "split-squat", "calf", "bridge", "bench-squat", "side-lunge", "sumo-squat", "cable-abduction", "leg-extension", "leg-curl", "g4-leg-curl", "hip-thrust"]
     static func area(for id: String) -> ExerciseArea? {
-        if ["row", "press", "lateral-raise", "curl", "lat-pulldown", "triceps-pushdown", "shoulder-press", "push-up"].contains(id) { return .upper }
-        if ["squat", "rdl", "split-squat", "calf", "bridge", "bench-squat", "side-lunge", "sumo-squat", "cable-abduction", "leg-extension", "leg-curl", "hip-thrust"].contains(id) { return .lower }
+        if ["row", "press", "lateral-raise", "curl", "lat-pulldown", "triceps-pushdown", "shoulder-press", "push-up", "g4-row", "g4-lever-row", "g4-chest-press", "rear-delt"].contains(id) { return .upper }
+        if lowerIDs.contains(id) { return .lower }
         if ["side-plank", "dead-bug", "russian-twist"].contains(id) { return .core }
         if ["ankle-wall", "hip-90-90", "adductor-rock", "hip-flexor", "calf-stretch", "cat-cow", "thoracic-rotation"].contains(id) { return .mobility }
-        return id == "easy-cardio" ? .cardio : nil
+        return ["easy-cardio", "bike"].contains(id) ? .cardio : nil
     }
     static func search(_ exercises: [Exercise], query: String, area: ExerciseArea?, inPlan: Set<String>? = nil) -> [Exercise] {
         let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
@@ -198,5 +265,56 @@ enum ExerciseLibrary {
                     .range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) != nil
             }
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+}
+
+// Suggestions advance only through completed activities, using their actual dates.
+extension AppData {
+    var trainingSequence: [Workout] {
+        ["upper", "lower-a", "upper-b", "lower-b"].compactMap { id in workouts.first { $0.id == id } }
+    }
+    func suggestedWorkout(on date: Date) -> Workout? {
+        let calendar = TrainingCalendar.calendar
+        let day = calendar.startOfDay(for: date)
+        let end = calendar.date(byAdding: .day, value: 1, to: day)!
+        let choice = activityChoice.flatMap { $0.date < end ? $0 : nil }
+        if let choice, calendar.isDate(choice.date, inSameDayAs: date) {
+            return workouts.first { $0.id == choice.workoutID }
+        }
+        let weekday = calendar.component(.weekday, from: date)
+        if !workouts.contains(where: { $0.weekday == weekday && $0.isStrength }) { return nil }
+        let sequence = trainingSequence
+        let ids = Set(sequence.map(\.id))
+        let completed = history.enumerated().filter {
+            ids.contains($0.element.workoutID) && ($0.element.finishedAt.map { $0 < end } ?? false)
+        }.max { lhs, rhs in
+            let a = lhs.element.finishedAt!, b = rhs.element.finishedAt!
+            return a == b ? lhs.offset < rhs.offset : a < b
+        }?.element
+        let pending = sequenceChoice.flatMap { $0.date < end ? $0 : nil } ?? choice
+        if let choice = pending, let id = choice.workoutID, ids.contains(id),
+           completed?.finishedAt.map({ $0 >= calendar.startOfDay(for: choice.date) }) != true {
+            return sequence.first { $0.id == id }
+        }
+        if let completed, let index = sequence.firstIndex(where: { $0.id == completed.workoutID }) {
+            // Keep today's completed workout on the card; tomorrow advances the sequence.
+            return calendar.isDate(completed.finishedAt!, inSameDayAs: date)
+                ? sequence[index] : sequence[(index + 1) % sequence.count]
+        }
+        return workouts.first { $0.weekday == weekday && $0.isStrength }
+    }
+}
+
+// Apply the explicitly requested four-day plan once; keep all recorded sessions and videos.
+extension AppData {
+    @discardableResult mutating func migrateFourDayPlan() -> Bool {
+        guard planVersion != 2026112302, active == nil else { return false }
+        let planIDs = Set(["upper", "lower-a", "cardio", "lower-b", "upper-b", "tennis"])
+        let custom = workouts.filter { !planIDs.contains($0.id) }
+        workouts = Seed.workouts + custom
+        activityChoice = nil
+        sequenceChoice = nil
+        planVersion = 2026112302
+        return true
     }
 }

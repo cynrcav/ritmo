@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import AVFoundation
 
 @MainActor final class TrainingStore: ObservableObject {
     @Published var data = AppData()
@@ -13,7 +14,15 @@ import UniformTypeIdentifiers
             try FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
             if FileManager.default.fileExists(atPath: file.path) {
                 data = try JSONDecoder().decode(AppData.self, from: Data(contentsOf: file))
-                if data.migrateMobility() { save() }
+                if data.planVersion != 2026112302 && data.active == nil {
+                    let backup = self.directory.appendingPathComponent("training-before-revised-lower-plan.json")
+                    if !FileManager.default.fileExists(atPath: backup.path) {
+                        try FileManager.default.copyItem(at: file, to: backup)
+                    }
+                }
+                let mobilityChanged = data.migrateMobility()
+                let planChanged = data.migrateFourDayPlan()
+                if mobilityChanged || planChanged { save() }
             }
         } catch { self.error = "Não foi possível ler os dados salvos. Nenhum arquivo será substituído até você reiniciar e verificar o armazenamento. \(error.localizedDescription)"; readFailed = true }
     }
@@ -22,6 +31,19 @@ import UniformTypeIdentifiers
         guard !readFailed else { return }
         do { try JSONEncoder().encode(data).write(to: file, options: .atomic) }
         catch { self.error = "Não foi possível salvar: \(error.localizedDescription)" }
+    }
+    func chooseActivity(_ workout: Workout?, on date: Date = Date()) {
+        data.activityChoice = ActivityChoice(date: date, workoutID: workout?.id)
+        if let workout, data.trainingSequence.contains(where: { $0.id == workout.id }) {
+            data.sequenceChoice = data.activityChoice
+        }
+        save()
+    }
+    func preserveSuggestion(on date: Date = Date()) {
+        guard data.activityChoice == nil,
+              let workout = data.suggestedWorkout(on: date),
+              data.trainingSequence.contains(where: { $0.id == workout.id }) else { return }
+        chooseActivity(workout, on: date)
     }
     func start(_ workout: Workout) {
         guard data.active == nil else { return }
@@ -52,11 +74,21 @@ import UniformTypeIdentifiers
     func finish(minutes: Int) {
         guard var session = data.active else { return }
         session.finishedAt = Date(); session.durationMinutes = max(1, minutes)
-        data.history.append(session); data.active = nil; data.restDeadline = nil; save()
+        data.history.append(session); data.active = nil; data.restDeadline = nil; applyPendingPlan(); save()
     }
-    func discard() { data.active = nil; data.restDeadline = nil; save() }
+    func discard() { data.active = nil; data.restDeadline = nil; applyPendingPlan(); save() }
+    private func applyPendingPlan() {
+        guard data.planVersion != 2026112302 else { return }
+        do {
+            let backup = directory.appendingPathComponent("training-before-revised-lower-plan.json")
+            if FileManager.default.fileExists(atPath: file.path), !FileManager.default.fileExists(atPath: backup.path) {
+                try FileManager.default.copyItem(at: file, to: backup)
+            }
+            data.migrateFourDayPlan()
+        } catch { self.error = "Não foi possível criar uma cópia do plano anterior. A atualização será tentada ao reabrir o app. \(error.localizedDescription)" }
+    }
     func manual(_ workout: Workout, date: Date, minutes: Int) {
-        let s = Session(workoutID: workout.id, name: workout.name, startedAt: date, finishedAt: date, durationMinutes: minutes)
+        let s = Session(workoutID: workout.id, name: workout.name, startedAt: date, finishedAt: date, durationMinutes: max(1, minutes))
         data.history.append(s); save()
     }
     func replace(_ workout: Workout) {
@@ -82,6 +114,47 @@ import UniformTypeIdentifiers
             try contents.write(to: folder.appendingPathComponent(id + ".mp4"), options: .atomic)
             videoRevision += 1
         } catch { self.error = "Não foi possível importar o vídeo: \(error.localizedDescription)" }
+    }
+    func downloadVideo(_ link: String, id: String) async -> Bool {
+        guard let url = URL(string: link.trimmingCharacters(in: .whitespacesAndNewlines)),
+              url.scheme?.lowercased() == "https", url.host != nil else {
+            error = "Informe um link HTTPS direto para um vídeo MP4."
+            return false
+        }
+        do {
+            let (bytes, response) = try await URLSession.shared.bytes(from: url)
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                throw VideoDownloadError.invalidResponse
+            }
+            let limit = 30 * 1024 * 1024
+            guard response.expectedContentLength <= Int64(limit) else { throw VideoDownloadError.tooLarge }
+            var contents = Data()
+            for try await byte in bytes {
+                guard contents.count < limit else { throw VideoDownloadError.tooLarge }
+                contents.append(byte)
+            }
+            let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
+            defer { try? FileManager.default.removeItem(at: temporary) }
+            try contents.write(to: temporary)
+            guard try await AVURLAsset(url: temporary).load(.isPlayable) else { throw VideoDownloadError.invalidResponse }
+            let folder = directory.appendingPathComponent("Videos", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try contents.write(to: folder.appendingPathComponent(id + ".mp4"), options: .atomic)
+            videoRevision += 1
+            return true
+        } catch {
+            self.error = "Não foi possível baixar: \(error.localizedDescription)"
+            return false
+        }
+    }
+    private enum VideoDownloadError: LocalizedError {
+        case tooLarge, invalidResponse
+        var errorDescription: String? {
+            switch self {
+            case .tooLarge: return "O vídeo deve ter até 30 MB."
+            case .invalidResponse: return "O link não retornou um vídeo compatível. Use o endereço direto do arquivo MP4."
+            }
+        }
     }
     func removeVideo(_ id: String) {
         guard let url = videoURL(id) else { return }

@@ -58,14 +58,118 @@ import Foundation
         assert(catalog.allSatisfy { ExerciseLibrary.area(for: $0.id) != nil })
         assert(ExerciseArea.allCases.allSatisfy { area in catalog.contains { ExerciseLibrary.area(for: $0.id) == area } })
         assert(catalog.contains { $0.id == "leg-extension" })
-        assert(!restored.data.workouts.flatMap(\.exercises).contains { $0.id == "leg-extension" }, "Browsing catalog must not add exercises to the user's plan")
+        assert(restored.data.workouts.flatMap(\.exercises).contains { $0.id == "leg-extension" })
         let search = ExerciseLibrary.search(catalog, query: "SUMO halter", area: .lower)
         assert(search.map(\.id) == ["sumo-squat"], "Search must ignore accents and combine name/equipment terms")
         assert(ExerciseLibrary.search(catalog, query: "sumô", area: .upper).isEmpty)
         let ids = Set(restored.uniqueExercises.map(\.id))
         assert(ExerciseLibrary.search(catalog, query: "", area: nil, inPlan: ids).count == ids.count)
-        assert(!ExerciseLibrary.search(catalog, query: "", area: nil, inPlan: ids).contains { $0.id == "leg-extension" })
+        assert(!ExerciseLibrary.search(catalog, query: "", area: nil, inPlan: ids).contains { $0.id == "sumo-squat" })
         assert(restored.data.weeklyGoal == 4, "Library update must preserve goal")
+        let retrospective = TrainingStore(directory: tmp.appendingPathComponent("retrospective"))
+        let tennis = Seed.workouts.first { $0.id == "tennis" }!
+        let past = date("2026-11-09 12:00")
+        retrospective.start(workout)
+        let activeID = retrospective.data.active!.id
+        retrospective.manual(tennis, date: past, minutes: 60)
+        retrospective.manual(workout, date: past, minutes: 40)
+        let persisted = TrainingStore(directory: tmp.appendingPathComponent("retrospective"))
+        assert(persisted.data.history.count == 2)
+        assert(persisted.data.history.allSatisfy { $0.finishedAt == past && $0.entries.isEmpty })
+        assert(persisted.data.active?.id == activeID)
+        assert(TrainingCalendar.trainingDays(persisted.data.history, in: boundary).count == 1)
+        let flexible = TrainingStore(directory: tmp.appendingPathComponent("flexible"))
+        let wednesday = date("2026-11-11 12:00")
+        let thursday = date("2026-11-12 12:00"), friday = date("2026-11-13 12:00")
+        flexible.preserveSuggestion(on: date("2026-11-09 12:00"))
+        assert(flexible.data.suggestedWorkout(on: wednesday)?.id == "upper", "Missed workout stays pending")
+        flexible.chooseActivity(workout, on: wednesday)
+        assert(flexible.data.suggestedWorkout(on: wednesday)?.id == "upper")
+        assert(flexible.data.suggestedWorkout(on: thursday)?.id == "upper", "Choosing alone must not complete a workout")
+        flexible.manual(workout, date: wednesday, minutes: 40)
+        assert(flexible.data.suggestedWorkout(on: wednesday)?.id == "upper")
+        assert(flexible.data.suggestedWorkout(on: thursday)?.id == "lower-a")
+        flexible.manual(Seed.workouts.first { $0.id == "lower-a" }!, date: thursday, minutes: 40)
+        assert(flexible.data.suggestedWorkout(on: friday) == nil)
+        flexible.manual(tennis, date: friday, minutes: 60)
+        assert(flexible.data.suggestedWorkout(on: date("2026-11-14 12:00")) == nil)
+        assert(flexible.data.suggestedWorkout(on: date("2026-11-16 12:00"))?.id == "upper-b", "Monday offers strength alongside tennis")
+        assert(flexible.data.suggestedWorkout(on: date("2026-11-17 12:00"))?.id == "upper-b")
+        flexible.chooseActivity(Seed.workouts.first { $0.id == "lower-b" }!, on: friday)
+        flexible.chooseActivity(nil, on: date("2026-11-14 12:00"))
+        assert(flexible.data.suggestedWorkout(on: date("2026-11-17 12:00"))?.id == "lower-b", "Rest must preserve the pending sequence")
+        let flexibleReloaded = TrainingStore(directory: tmp.appendingPathComponent("flexible"))
+        assert(flexibleReloaded.data.suggestedWorkout(on: date("2026-11-17 12:00"))?.id == "lower-b")
+        var oldJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(AppData())) as! [String: Any]
+        oldJSON.removeValue(forKey: "activityChoice"); oldJSON.removeValue(forKey: "sequenceChoice")
+        let oldData = try JSONDecoder().decode(AppData.self, from: JSONSerialization.data(withJSONObject: oldJSON))
+        assert(oldData.suggestedWorkout(on: wednesday)?.id == "upper-b", "Wednesday starts with upper B")
+        let strength = Seed.workouts.filter(\.isStrength)
+        assert(strength.count == 4)
+        assert(strength.map(\.weekday) == [2, 3, 4, 5])
+        assert(Seed.workouts.filter { $0.weekday == 2 }.count == 2)
+        assert(strength.first { $0.id == "upper-b" }!.exercises.last!.id == "bike")
+        assert(strength.allSatisfy { Set($0.exercises.map(\.id)).count == $0.exercises.count })
+        for w in strength {
+            for e in w.exercises where e.id != "bike" {
+                assert(ExerciseLibrary.area(for: e.id) == (w.id.hasPrefix("lower") ? .lower : .upper))
+            }
+        }
+        var legacy = AppData()
+        legacy.planVersion = nil
+        legacy.workouts = Seed.legacyWorkouts
+        legacy.weeklyGoal = 3
+        legacy.history = previous
+        let legacyDirectory = tmp.appendingPathComponent("legacy")
+        try FileManager.default.createDirectory(at: legacyDirectory, withIntermediateDirectories: true)
+        // Simulate an actual old file without the new version field.
+        var legacyJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(legacy)) as! [String: Any]
+        legacyJSON.removeValue(forKey: "planVersion")
+        let legacyBytes = try JSONSerialization.data(withJSONObject: legacyJSON)
+        try legacyBytes.write(to: legacyDirectory.appendingPathComponent("training.json"))
+        let migrated = TrainingStore(directory: legacyDirectory)
+        assert(migrated.data.planVersion == 2026112302)
+        assert(migrated.data.workouts == Seed.workouts)
+        assert(migrated.data.history == previous && migrated.data.weeklyGoal == 3)
+        let backupBytes = try Data(contentsOf: legacyDirectory.appendingPathComponent("training-before-revised-lower-plan.json"))
+        assert(backupBytes == legacyBytes)
+        var customized = migrated.data.workouts[0]
+        customized.minutes = 17
+        migrated.replace(customized)
+        assert(TrainingStore(directory: legacyDirectory).data.workouts[0].minutes == 17, "Migration must run only once")
+        legacy.active = Session(workoutID: "upper", name: "Old active session")
+        assert(!legacy.migrateFourDayPlan(), "Active sessions retain their original exercise list")
+        let activeDirectory = tmp.appendingPathComponent("legacy-active")
+        try FileManager.default.createDirectory(at: activeDirectory, withIntermediateDirectories: true)
+        try JSONEncoder().encode(legacy).write(to: activeDirectory.appendingPathComponent("training.json"))
+        let activeStore = TrainingStore(directory: activeDirectory)
+        assert(activeStore.data.workouts == Seed.legacyWorkouts && activeStore.data.active != nil)
+        activeStore.finish(minutes: 20)
+        assert(activeStore.data.planVersion == 2026112302 && activeStore.data.history.count == previous.count + 1)
+        assert(FileManager.default.fileExists(atPath: activeDirectory.appendingPathComponent("training-before-revised-lower-plan.json").path))
+        for e in strength.flatMap(\.exercises) {
+            if e.id != "bike" {
+                guard let video = e.video else { fatalError("Missing video: \(e.id)") }
+                assert(video.published != nil && video.seconds != nil, "Strength plan must include dated video demonstrations")
+            }
+        }
+        var previousPlan = AppData()
+        previousPlan.planVersion = 20261123
+        previousPlan.history = previous
+        assert(previousPlan.migrateFourDayPlan())
+        assert(previousPlan.history == previous)
+        let lowerA = previousPlan.workouts.first { $0.id == "lower-a" }!
+        let lowerB = previousPlan.workouts.first { $0.id == "lower-b" }!
+        assert(lowerA.exercises.map(\.id) == ["squat", "split-squat", "leg-extension", "g4-leg-curl", "calf"])
+        assert(lowerB.exercises.map(\.id) == ["rdl", "bridge", "split-squat", "g4-leg-curl", "cable-abduction", "calf"])
+        assert((lowerA.exercises + lowerB.exercises).allSatisfy { $0.sets == 2 })
+        let extensionVideo = ExerciseVideos.catalog["leg-extension"]!
+        assert(extensionVideo.youtubeID == "4dQfq6A13LQ")
+        assert(extensionVideo.embedURL.contains("start=60") && extensionVideo.embedURL.contains("end=69"))
+        assert(extensionVideo.watchURL.absoluteString.contains("t=60s"))
+        for video in ExerciseVideos.catalog.values {
+            if let end = video.endSeconds { assert(end > video.startSeconds && video.seconds == end - video.startSeconds) }
+        }
         print("PASS: week boundaries, unique active days, streak preservation and gaps, session persistence, resume, completion, previous loads, discard and JSON round trip.")
     }
 }
