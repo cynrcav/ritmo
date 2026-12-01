@@ -365,7 +365,7 @@ extension AppData {
 // Apply the explicitly requested four-day plan once; keep all recorded sessions and videos.
 extension AppData {
     @discardableResult mutating func migrateFourDayPlan() -> Bool {
-        guard planVersion != 2026112302, active == nil else { return false }
+        guard (planVersion ?? Int.min) < 2026112302, active == nil else { return false }
         let planIDs = Set(["upper", "lower-a", "cardio", "lower-b", "upper-b", "tennis"])
         let custom = workouts.filter { !planIDs.contains($0.id) }
         workouts = Seed.workouts + custom
