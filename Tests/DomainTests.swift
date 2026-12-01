@@ -156,6 +156,8 @@ import Foundation
         previousPlan.planVersion = 20261123
         previousPlan.history = previous
         assert(previousPlan.migrateFourDayPlan())
+        assert(previousPlan.migrateTreininhosPlan())
+        assert(previousPlan.planVersion == Seed.currentPlanVersion)
         assert(previousPlan.history == previous)
         let lowerA = previousPlan.workouts.first { $0.id == "lower-a" }!
         let lowerB = previousPlan.workouts.first { $0.id == "lower-b" }!
