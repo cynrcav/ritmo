@@ -14,13 +14,13 @@ import AVFoundation
             try FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
             if FileManager.default.fileExists(atPath: file.path) {
                 data = try JSONDecoder().decode(AppData.self, from: Data(contentsOf: file))
-                if data.planVersion != 2026112302 && data.active == nil {
+                if (data.planVersion ?? Int.min) < 2026112302 && data.active == nil {
                     let backup = self.directory.appendingPathComponent("training-before-revised-lower-plan.json")
                     if !FileManager.default.fileExists(atPath: backup.path) {
                         try FileManager.default.copyItem(at: file, to: backup)
                     }
                 }
-                if data.planVersion != Seed.currentPlanVersion && data.active == nil {
+                if (data.planVersion ?? Int.min) < Seed.currentPlanVersion && data.active == nil {
                     let backup = self.directory.appendingPathComponent("training-before-treininhos-plan.json")
                     if !FileManager.default.fileExists(atPath: backup.path) {
                         try FileManager.default.copyItem(at: file, to: backup)
@@ -87,6 +87,12 @@ import AVFoundation
     private func applyPendingPlan() {
         guard data.planVersion != Seed.currentPlanVersion else { return }
         do {
+            if (data.planVersion ?? Int.min) < 2026112302 {
+                let previousBackup = directory.appendingPathComponent("training-before-revised-lower-plan.json")
+                if FileManager.default.fileExists(atPath: file.path), !FileManager.default.fileExists(atPath: previousBackup.path) {
+                    try FileManager.default.copyItem(at: file, to: previousBackup)
+                }
+            }
             let backup = directory.appendingPathComponent("training-before-treininhos-plan.json")
             if FileManager.default.fileExists(atPath: file.path), !FileManager.default.fileExists(atPath: backup.path) {
                 try FileManager.default.copyItem(at: file, to: backup)
