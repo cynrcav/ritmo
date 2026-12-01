@@ -26,7 +26,28 @@ jobs:
       - name: Show Swift version
         run: swift --version
       - name: Run tests
-        run: bash ./test.sh
+        shell: bash
+        run: |
+          set +e
+          bash ./test.sh > "$RUNNER_TEMP/domain-tests.log" 2>&1
+          status=$?
+          cat "$RUNNER_TEMP/domain-tests.log"
+          {
+            echo "### Domain tests"
+            if [ "$status" -eq 0 ]; then
+              echo "Passed."
+            else
+              echo "Failed with exit status $status. Last output:"
+              echo '~~~text'
+              tail -n 60 "$RUNNER_TEMP/domain-tests.log"
+              echo '~~~'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then
+            details=$(tail -n 30 "$RUNNER_TEMP/domain-tests.log" | tr '\n' ' ' | cut -c 1-700 | sed 's/%/%25/g')
+            echo "::error title=Domain test output::$details"
+          fi
+          exit "$status"
 
   ios-build:
     name: iOS app build
