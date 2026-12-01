@@ -198,6 +198,13 @@ struct WorkoutDetail: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 21) {
                         EditorialTitle(text: w.name)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Eyebrow(text: "Foco do treino")
+                            Text(w.focus).font(.title3.weight(.semibold)).foregroundStyle(Palette.text)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                        .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
                         Text("Cerca de \(w.minutes) min\(w.isStrength ? " · descanse 1–2 min entre séries" : "")").foregroundStyle(Palette.secondary).font(.body)
                         if !w.exercises.isEmpty {
                             ForEach(w.exercises) { e in NavigationLink { ExerciseDetail(exercise: e) } label: { ExerciseRow(exercise: e) }.buttonStyle(.plain); Divider().overlay(Palette.card) }
