@@ -117,6 +117,20 @@ enum TrainingCalendar {
         let start = c.dateInterval(of: .weekOfYear, for: date)!.start
         return (0..<7).compactMap { c.date(byAdding: .day, value: $0, to: start) }
     }
+    static func monthGridDays(containing date: Date) -> [Date] {
+        let c = calendar
+        let month = c.dateInterval(of: .month, for: date)!
+        let start = c.dateInterval(of: .weekOfYear, for: month.start)!.start
+        let lastDay = c.date(byAdding: .day, value: -1, to: month.end)!
+        let end = c.dateInterval(of: .weekOfYear, for: lastDay)!.end
+        var days: [Date] = []
+        var day = start
+        while day < end {
+            days.append(day)
+            day = c.date(byAdding: .day, value: 1, to: day)!
+        }
+        return days
+    }
     static func trainingDays(_ sessions: [Session], in interval: DateInterval) -> Set<Date> {
         Set(sessions.compactMap { session in
             guard let date = session.finishedAt, date >= interval.start, date < interval.end else { return nil }
