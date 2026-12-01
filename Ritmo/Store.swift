@@ -81,7 +81,8 @@ import AVFoundation
     }
     func addSet(_ id: String) {
         guard var session = data.active, var entries = session.entries[id], entries.count < 10 else { return }
-        entries.append(SetEntry(id: "\(id)-\(entries.count)", weight: entries.last?.weight ?? ""))
+        let previousWeight = entries.reversed().first { !$0.weight.isEmpty }?.weight ?? ""
+        entries.append(SetEntry(id: "\(id)-\(entries.count)", weight: previousWeight))
         session.entries[id] = entries
         data.active = session
         save()
