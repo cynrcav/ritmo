@@ -8,10 +8,6 @@ struct HistoryView: View {
     @State private var today = Date()
     @State private var deleting: UUID?
     private var interval: DateInterval { TrainingCalendar.calendar.dateInterval(of: .month, for: month)! }
-    private var currentWeek: [Date] { TrainingCalendar.weekDays(containing: today) }
-    private var currentWeekDays: Set<Date> {
-        TrainingCalendar.trainingDays(store.data.history, in: TrainingCalendar.calendar.dateInterval(of: .weekOfYear, for: today)!)
-    }
     private var sessions: [Session] { store.data.history.filter { s in s.finishedAt.map { $0 >= interval.start && $0 < interval.end } ?? false } }
     private var selectedSessions: [Session] { store.data.history.filter { s in s.finishedAt.map { TrainingCalendar.calendar.isDate($0, inSameDayAs: selected) } ?? false } }
     var body: some View {
@@ -24,7 +20,6 @@ struct HistoryView: View {
                     Spacer(); metric("\(sessions.reduce(0) { $0 + $1.durationMinutes })", "minutos")
                     Spacer(); metric("\(TrainingCalendar.trainingDays(store.data.history, in: interval).count)", "dias ativos")
                 }.padding(.vertical, 8)
-                currentWeekCard
                 HStack {
                     Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 40, height: 44) }.accessibilityLabel("Mês anterior")
                     Spacer(); Text(month.formatted(.dateTime.month(.wide).year().locale(Locale(identifier: "pt_BR")))).font(.system(size: 23, design: .serif)); Spacer()
@@ -62,52 +57,31 @@ struct HistoryView: View {
             .onChange(of: scenePhase) { _, phase in if phase == .active { today = Date() } }
             .confirmationDialog("Excluir este registro?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) { Button("Excluir", role: .destructive) { if let id = deleting { store.data.history.removeAll { $0.id == id }; store.save() }; deleting = nil } }
     }
-    private var currentWeekCard: some View {
-        let c = TrainingCalendar.calendar
-        let week = currentWeek
-        let days = currentWeekDays
-        let locale = Locale(identifier: "pt_BR")
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Semana atual").font(.headline)
-            Text("\(week[0].formatted(.dateTime.day().month(.abbreviated).locale(locale))) – \(week[6].formatted(.dateTime.day().month(.abbreviated).locale(locale)))")
-                .font(.subheadline).foregroundStyle(Palette.secondary)
-            HStack(spacing: 4) {
-                ForEach(week, id: \.self) { day in
-                    let done = days.contains(c.startOfDay(for: day))
-                    Button {
-                        month = c.dateInterval(of: .month, for: day)!.start
-                        selected = day
-                    } label: {
-                        VStack(spacing: 5) {
-                            Text(day.formatted(.dateTime.weekday(.narrow).locale(locale))).font(.caption)
-                            Text("\(c.component(.day, from: day))").font(.subheadline.weight(.semibold))
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 46)
-                        .background(done ? Palette.lime : Palette.background, in: RoundedRectangle(cornerRadius: 10))
-                        .foregroundStyle(done ? Palette.background : Palette.text)
-                    }
-                    .accessibilityLabel("\(day.formatted(date: .complete, time: .omitted)), \(done ? "atividade concluída" : "sem registro")")
-                }
-            }
-            Text("\(days.count) de \(store.data.weeklyGoal) dias da meta nesta semana")
-                .font(.subheadline).foregroundStyle(Palette.secondary)
-        }
-        .padding(16)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: 18))
-    }
     var calendarGrid: some View {
         let c = TrainingCalendar.calendar
-        let offset = (c.component(.weekday, from: month) + 5) % 7
-        let count = c.range(of: .day, in: .month, for: month)!.count
+        let days = TrainingCalendar.monthGridDays(containing: month)
+        let headings = ["S", "T", "Q", "Q", "S", "S", "D"]
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 10) {
-            ForEach(Array(["S","T","Q","Q","S","S","D"].enumerated()), id: \.offset) { _, label in Text(label).font(.subheadline).foregroundStyle(Palette.secondary) }
-            ForEach(0..<offset, id: \.self) { _ in Color.clear.frame(height: 36) }
-            ForEach(1...count, id: \.self) { day in
-                let date = c.date(byAdding: .day, value: day-1, to: month)!
-                let done = sessions.contains { s in s.finishedAt.map { c.isDate($0, inSameDayAs: date) } ?? false }
-                Button { selected = date } label: {
-                    Text("\(day)").font(.subheadline).frame(width: 32, height: 32).background(done ? Palette.lime : Palette.card, in: Circle()).foregroundStyle(done ? Palette.background : Palette.text).overlay(Circle().stroke(c.isDate(selected, inSameDayAs: date) ? Palette.text : .clear, lineWidth: 1).padding(-3)).frame(maxWidth: .infinity, minHeight: 44)
-                }.accessibilityLabel("\(date.formatted(date: .complete, time: .omitted)), \(done ? "atividade concluída" : "sem registro")")
+            ForEach(0..<(headings.count + days.count), id: \.self) { index in
+                if index < headings.count {
+                    Text(headings[index]).font(.subheadline).foregroundStyle(Palette.secondary)
+                } else {
+                    let date = days[index - headings.count]
+                    let inMonth = c.isDate(date, equalTo: month, toGranularity: .month)
+                    let done = store.data.history.contains { s in s.finishedAt.map { c.isDate($0, inSameDayAs: date) } ?? false }
+                    Button {
+                        selected = date
+                        if !inMonth { month = c.dateInterval(of: .month, for: date)!.start }
+                    } label: {
+                        Text("\(c.component(.day, from: date))")
+                            .font(.subheadline)
+                            .frame(width: 32, height: 32)
+                            .background(done ? Palette.lime : Palette.card.opacity(inMonth ? 1 : 0.5), in: Circle())
+                            .foregroundStyle(done ? Palette.background : (inMonth ? Palette.text : Palette.secondary))
+                            .overlay(Circle().stroke(c.isDate(selected, inSameDayAs: date) ? Palette.text : (c.isDate(today, inSameDayAs: date) ? Palette.lime : .clear), lineWidth: 1).padding(-3))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }.accessibilityLabel("\(date.formatted(date: .complete, time: .omitted)), \(done ? "atividade concluída" : "sem registro")")
+                }
             }
         }
     }
