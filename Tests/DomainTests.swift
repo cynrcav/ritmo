@@ -158,13 +158,26 @@ import Foundation
         previousPlan.history = previous
         assert(previousPlan.migrateFourDayPlan())
         assert(previousPlan.migrateTreininhosPlan())
+        assert(previousPlan.migrateThursdayPlan())
         assert(previousPlan.planVersion == Seed.currentPlanVersion)
         assert(previousPlan.history == previous)
         let lowerA = previousPlan.workouts.first { $0.id == "lower-a" }!
         let lowerB = previousPlan.workouts.first { $0.id == "lower-b" }!
         assert(lowerA.exercises.map(\.id) == ["squat", "split-squat", "leg-extension", "hip-thrust"])
-        assert(lowerB.exercises.map(\.id) == ["rdl", "g4-leg-curl", "hip-thrust", "sumo-squat"])
-        assert((lowerA.exercises + lowerB.exercises).allSatisfy { $0.sets == 2 })
+        assert(lowerB.exercises.map(\.id) == ["rdl", "hip-thrust", "sumo-squat"])
+        assert(lowerA.exercises.allSatisfy { $0.sets == 2 })
+        assert(lowerB.exercises.map(\.sets) == [3, 2, 2])
+        assert(lowerB.exercises[0].target == "8–12" && lowerB.exercises[0].restSeconds == 120)
+        var existingPlan = AppData()
+        existingPlan.planVersion = 2026120101
+        existingPlan.workouts = Seed.workouts
+        existingPlan.workouts[0].minutes = 17
+        existingPlan.workouts[4].exercises.insert(Seed.gym("g4-leg-curl"), at: 1)
+        existingPlan.history = previous
+        assert(existingPlan.migrateThursdayPlan())
+        assert(existingPlan.workouts[0].minutes == 17 && existingPlan.history == previous)
+        assert(existingPlan.workouts[4].exercises.map(\.id) == ["rdl", "hip-thrust", "sumo-squat"])
+        assert(!existingPlan.migrateThursdayPlan(), "Migration runs only once")
         let extensionVideo = ExerciseVideos.catalog["leg-extension"]!
         assert(extensionVideo.youtubeID == "4dQfq6A13LQ")
         assert(extensionVideo.embedURL.contains("start=60") && extensionVideo.embedURL.contains("end=69"))

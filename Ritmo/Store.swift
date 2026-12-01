@@ -26,10 +26,17 @@ import AVFoundation
                         try FileManager.default.copyItem(at: file, to: backup)
                     }
                 }
+                if data.planVersion == 2026120101 && data.active == nil {
+                    let backup = self.directory.appendingPathComponent("training-before-thursday-adjustment.json")
+                    if !FileManager.default.fileExists(atPath: backup.path) {
+                        try FileManager.default.copyItem(at: file, to: backup)
+                    }
+                }
                 let mobilityChanged = data.migrateMobility()
                 let planChanged = data.migrateFourDayPlan()
                 let treininhosChanged = data.migrateTreininhosPlan()
-                if mobilityChanged || planChanged || treininhosChanged { save() }
+                let thursdayChanged = data.migrateThursdayPlan()
+                if mobilityChanged || planChanged || treininhosChanged || thursdayChanged { save() }
             }
         } catch { self.error = "Não foi possível ler os dados salvos. Nenhum arquivo será substituído até você reiniciar e verificar o armazenamento. \(error.localizedDescription)"; readFailed = true }
     }
@@ -97,8 +104,15 @@ import AVFoundation
             if FileManager.default.fileExists(atPath: file.path), !FileManager.default.fileExists(atPath: backup.path) {
                 try FileManager.default.copyItem(at: file, to: backup)
             }
+            if data.planVersion == 2026120101 {
+                let thursdayBackup = directory.appendingPathComponent("training-before-thursday-adjustment.json")
+                if FileManager.default.fileExists(atPath: file.path), !FileManager.default.fileExists(atPath: thursdayBackup.path) {
+                    try FileManager.default.copyItem(at: file, to: thursdayBackup)
+                }
+            }
             data.migrateFourDayPlan()
             data.migrateTreininhosPlan()
+            data.migrateThursdayPlan()
         } catch { self.error = "Não foi possível criar uma cópia do plano anterior. A atualização será tentada ao reabrir o app. \(error.localizedDescription)" }
     }
     func manual(_ workout: Workout, date: Date, minutes: Int) {

@@ -18,7 +18,7 @@ Este fluxo instala no aparelho ligado ao Mac. O build sem assinatura do GitHub A
 
 ## Plano vigente · Treininhos · 1/12/2026
 
-Este plano substitui a ficha de quatro dias de 23/11/2026. Tênis continua separado, na segunda-feira e em outro horário. A ficha começa com duas séries de trabalho por exercício; séries leves de preparação não contam.
+Este plano substitui a ficha de quatro dias de 23/11/2026. Tênis continua separado, na segunda-feira e em outro horário. A ficha começa com duas séries de trabalho por exercício, exceto o levantamento romeno de quinta, que usa três; séries leves de preparação não contam.
 
 | Dia | Foco | Duração estimada |
 | --- | --- | ---: |
@@ -27,9 +27,11 @@ Este plano substitui a ficha de quatro dias de 23/11/2026. Tênis continua separ
 | Quarta | Peito, ombros e tríceps; bicicleta | 50 min |
 | Quinta | Inferiores B · posteriores e glúteos | 50 min |
 
-A ficha detalhada fica no app. Comece com 2–3 repetições em reserva. Ao completar o topo da faixa nas duas séries com técnica estável, aumente a menor carga disponível e volte ao início da faixa. Após 3–4 semanas, se a recuperação estiver boa, pode acrescentar uma série à elevação pélvica de terça e/ou quinta. Faça 5–7 minutos de aquecimento geral e séries leves de preparação. Se o tênis de segunda deixar as pernas fatigadas na terça, reduza a carga ou faça uma série por exercício. Interrompa movimentos que provoquem dor aguda.
+A ficha detalhada fica no app. Comece com 2–3 repetições em reserva. Ao completar o topo da faixa em todas as séries com técnica estável, aumente a menor carga disponível e volte ao início da faixa. Após 3–4 semanas, se a recuperação estiver boa, pode acrescentar uma série à elevação pélvica de terça e/ou quinta. Faça 5–7 minutos de aquecimento geral e séries leves de preparação. Se o tênis de segunda deixar as pernas fatigadas na terça, reduza a carga ou faça uma série por exercício. Interrompa movimentos que provoquem dor aguda.
 
-As demonstrações externas abrem páginas da MuscleWiki e precisam de internet. São referências de movimento, não vídeos específicos da Life Fitness G4; algumas mostram variações diferentes. A flexora externa mostra a versão sentada, enquanto a ficha usa a flexão em pé na G4. Não foi associada uma demonstração específica ao agachamento sumô porque a página recebida era uma lista geral, sem esse movimento confirmado. Datas de publicação e duração dos clipes não foram confirmadas.
+Na quinta, a flexão de joelho em pé na G4 foi retirada da ficha; o levantamento romeno passa a três séries de 8–12 repetições, com 120 segundos de descanso, carga leve a moderada e amplitude confortável, sem forçar o alongamento. A alteração preserva o histórico e cria uma cópia anterior em `training-before-thursday-adjustment.json` quando atualiza a ficha já salva.
+
+As demonstrações externas abrem páginas da MuscleWiki e precisam de internet. São referências de movimento, não vídeos específicos da Life Fitness G4; algumas mostram variações diferentes. Não foi associada uma demonstração específica ao agachamento sumô porque a página recebida era uma lista geral, sem esse movimento confirmado. Datas de publicação e duração dos clipes não foram confirmadas.
 
 ## Plano anterior · 23/11/2026
 
