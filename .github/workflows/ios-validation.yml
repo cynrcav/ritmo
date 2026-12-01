@@ -9,16 +9,56 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: ios-validation-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   build-and-test:
-    runs-on: macos-26
+    runs-on: macos-15-intel
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+      - name: Show Apple toolchain
+        run: xcodebuild -version && swift --version
       - name: Run domain tests
-        run: ./test.sh
+        shell: bash
+        run: |
+          set +e
+          ./test.sh > "$RUNNER_TEMP/domain-tests.log" 2>&1
+          status=$?
+          cat "$RUNNER_TEMP/domain-tests.log"
+          {
+            echo "### Domain tests"
+            if [ "$status" -eq 0 ]; then
+              echo "Passed."
+            else
+              echo "Failed with exit status $status. Last output:"
+              echo '~~~text'
+              tail -n 60 "$RUNNER_TEMP/domain-tests.log"
+              echo '~~~'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
       - name: Build iOS app without signing
-        run: xcodebuild -project Ritmo.xcodeproj -scheme Ritmo -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+        shell: bash
+        run: |
+          set +e
+          xcodebuild -project Ritmo.xcodeproj -scheme Ritmo -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/ios-build.log" 2>&1
+          status=$?
+          cat "$RUNNER_TEMP/ios-build.log"
+          {
+            echo "### iOS build"
+            if [ "$status" -eq 0 ]; then
+              echo "Passed."
+            else
+              echo "Failed with exit status $status. Last output:"
+              echo '~~~text'
+              tail -n 60 "$RUNNER_TEMP/ios-build.log"
+              echo '~~~'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
