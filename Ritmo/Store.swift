@@ -20,9 +20,16 @@ import AVFoundation
                         try FileManager.default.copyItem(at: file, to: backup)
                     }
                 }
+                if data.planVersion != Seed.currentPlanVersion && data.active == nil {
+                    let backup = self.directory.appendingPathComponent("training-before-treininhos-plan.json")
+                    if !FileManager.default.fileExists(atPath: backup.path) {
+                        try FileManager.default.copyItem(at: file, to: backup)
+                    }
+                }
                 let mobilityChanged = data.migrateMobility()
                 let planChanged = data.migrateFourDayPlan()
-                if mobilityChanged || planChanged { save() }
+                let treininhosChanged = data.migrateTreininhosPlan()
+                if mobilityChanged || planChanged || treininhosChanged { save() }
             }
         } catch { self.error = "Não foi possível ler os dados salvos. Nenhum arquivo será substituído até você reiniciar e verificar o armazenamento. \(error.localizedDescription)"; readFailed = true }
     }
@@ -78,13 +85,14 @@ import AVFoundation
     }
     func discard() { data.active = nil; data.restDeadline = nil; applyPendingPlan(); save() }
     private func applyPendingPlan() {
-        guard data.planVersion != 2026112302 else { return }
+        guard data.planVersion != Seed.currentPlanVersion else { return }
         do {
-            let backup = directory.appendingPathComponent("training-before-revised-lower-plan.json")
+            let backup = directory.appendingPathComponent("training-before-treininhos-plan.json")
             if FileManager.default.fileExists(atPath: file.path), !FileManager.default.fileExists(atPath: backup.path) {
                 try FileManager.default.copyItem(at: file, to: backup)
             }
             data.migrateFourDayPlan()
+            data.migrateTreininhosPlan()
         } catch { self.error = "Não foi possível criar uma cópia do plano anterior. A atualização será tentada ao reabrir o app. \(error.localizedDescription)" }
     }
     func manual(_ workout: Workout, date: Date, minutes: Int) {
