@@ -11,6 +11,9 @@ import Foundation
         let week = TrainingCalendar.weekDays(containing: now)
         assert(c.component(.weekday, from: week[0]) == 2)
         assert(c.isDate(week[6], inSameDayAs: date("2026-11-15 12:00")))
+        let decemberWeek = TrainingCalendar.weekDays(containing: date("2026-12-01 12:00"))
+        assert(c.isDate(decemberWeek[0], inSameDayAs: date("2026-11-30 12:00")))
+        assert(c.isDate(decemberWeek[6], inSameDayAs: date("2026-12-06 12:00")))
         func session(_ stamp: String) -> Session { Session(workoutID: "tennis", name: "Tênis", startedAt: date(stamp), finishedAt: date(stamp), durationMinutes: 60) }
         let previous = ["2026-11-02 12:00","2026-11-03 12:00","2026-11-04 12:00","2026-11-06 12:00"].map(session)
         assert(TrainingCalendar.streak(previous, goal: 4, now: now) == 1, "Unfinished current week must preserve last week's streak")

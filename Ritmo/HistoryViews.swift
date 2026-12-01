@@ -2,10 +2,16 @@ import SwiftUI
 
 struct HistoryView: View {
     @EnvironmentObject var store: TrainingStore
+    @Environment(\.scenePhase) private var scenePhase
     @State private var month = TrainingCalendar.calendar.dateInterval(of: .month, for: Date())!.start
     @State private var selected = Date()
+    @State private var today = Date()
     @State private var deleting: UUID?
     private var interval: DateInterval { TrainingCalendar.calendar.dateInterval(of: .month, for: month)! }
+    private var currentWeek: [Date] { TrainingCalendar.weekDays(containing: today) }
+    private var currentWeekDays: Set<Date> {
+        TrainingCalendar.trainingDays(store.data.history, in: TrainingCalendar.calendar.dateInterval(of: .weekOfYear, for: today)!)
+    }
     private var sessions: [Session] { store.data.history.filter { s in s.finishedAt.map { $0 >= interval.start && $0 < interval.end } ?? false } }
     private var selectedSessions: [Session] { store.data.history.filter { s in s.finishedAt.map { TrainingCalendar.calendar.isDate($0, inSameDayAs: selected) } ?? false } }
     var body: some View {
@@ -18,6 +24,7 @@ struct HistoryView: View {
                     Spacer(); metric("\(sessions.reduce(0) { $0 + $1.durationMinutes })", "minutos")
                     Spacer(); metric("\(TrainingCalendar.trainingDays(store.data.history, in: interval).count)", "dias ativos")
                 }.padding(.vertical, 8)
+                currentWeekCard
                 HStack {
                     Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 40, height: 44) }.accessibilityLabel("Mês anterior")
                     Spacer(); Text(month.formatted(.dateTime.month(.wide).year().locale(Locale(identifier: "pt_BR")))).font(.system(size: 23, design: .serif)); Spacer()
@@ -49,7 +56,42 @@ struct HistoryView: View {
 
             }.padding(24)
         }.background(Palette.background)
+            .onAppear { today = Date() }
+            .onChange(of: scenePhase) { _, phase in if phase == .active { today = Date() } }
             .confirmationDialog("Excluir este registro?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) { Button("Excluir", role: .destructive) { if let id = deleting { store.data.history.removeAll { $0.id == id }; store.save() }; deleting = nil } }
+    }
+    private var currentWeekCard: some View {
+        let c = TrainingCalendar.calendar
+        let week = currentWeek
+        let days = currentWeekDays
+        let locale = Locale(identifier: "pt_BR")
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Semana atual").font(.headline)
+            Text("\(week[0].formatted(.dateTime.day().month(.abbreviated).locale(locale))) – \(week[6].formatted(.dateTime.day().month(.abbreviated).locale(locale)))")
+                .font(.subheadline).foregroundStyle(Palette.secondary)
+            HStack(spacing: 4) {
+                ForEach(week, id: \.self) { day in
+                    let done = days.contains(c.startOfDay(for: day))
+                    Button {
+                        month = c.dateInterval(of: .month, for: day)!.start
+                        selected = day
+                    } label: {
+                        VStack(spacing: 5) {
+                            Text(day.formatted(.dateTime.weekday(.narrow).locale(locale))).font(.caption)
+                            Text("\(c.component(.day, from: day))").font(.subheadline.weight(.semibold))
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .background(done ? Palette.lime : Palette.background, in: RoundedRectangle(cornerRadius: 10))
+                        .foregroundStyle(done ? Palette.background : Palette.text)
+                    }
+                    .accessibilityLabel("\(day.formatted(date: .complete, time: .omitted)), \(done ? "atividade concluída" : "sem registro")")
+                }
+            }
+            Text("\(days.count) de \(store.data.weeklyGoal) dias da meta nesta semana")
+                .font(.subheadline).foregroundStyle(Palette.secondary)
+        }
+        .padding(16)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: 18))
     }
     var calendarGrid: some View {
         let c = TrainingCalendar.calendar
