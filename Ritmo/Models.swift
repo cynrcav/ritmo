@@ -33,6 +33,47 @@ struct Workout: Codable, Identifiable, Equatable {
         }
     }
 }
+struct MuscleInfo {
+    let primary: [String]
+    let secondary: [String]
+}
+enum MuscleGuide {
+    static let exercises: [String: MuscleInfo] = [
+        "lat-pulldown": MuscleInfo(primary: ["latíssimo do dorso"], secondary: ["bíceps", "redondo maior", "deltoide posterior"]),
+        "g4-row": MuscleInfo(primary: ["latíssimo do dorso", "trapézio médio", "romboides"], secondary: ["bíceps", "deltoide posterior"]),
+        "g4-lever-row": MuscleInfo(primary: ["latíssimo do dorso", "trapézio médio", "romboides"], secondary: ["bíceps", "deltoide posterior"]),
+        "curl": MuscleInfo(primary: ["bíceps braquial"], secondary: ["braquial", "braquiorradial"]),
+        "squat": MuscleInfo(primary: ["quadríceps", "glúteo máximo"], secondary: ["adutores", "core", "eretores da coluna"]),
+        "split-squat": MuscleInfo(primary: ["quadríceps", "glúteos"], secondary: ["adutores", "core"]),
+        "leg-extension": MuscleInfo(primary: ["quadríceps"], secondary: []),
+        "hip-thrust": MuscleInfo(primary: ["glúteo máximo"], secondary: ["posteriores da coxa", "adutores"]),
+        "g4-chest-press": MuscleInfo(primary: ["peitoral maior"], secondary: ["deltoide anterior", "tríceps"]),
+        "shoulder-press": MuscleInfo(primary: ["deltoide anterior", "deltoide lateral"], secondary: ["tríceps", "trapézio superior"]),
+        "lateral-raise": MuscleInfo(primary: ["deltoide lateral"], secondary: ["supraespinhal", "trapézio superior"]),
+        "triceps-pushdown": MuscleInfo(primary: ["tríceps braquial"], secondary: ["ancôneo"]),
+        "bike": MuscleInfo(primary: ["quadríceps"], secondary: ["glúteos", "panturrilhas", "posteriores da coxa"]),
+        "rdl": MuscleInfo(primary: ["posteriores da coxa", "glúteo máximo"], secondary: ["eretores da coluna", "adutores", "antebraços"]),
+        "sumo-squat": MuscleInfo(primary: ["glúteo máximo", "quadríceps"], secondary: ["adutores", "core"])
+    ]
+    static let workoutSummaries: [String: MuscleInfo] = [
+        "upper": MuscleInfo(primary: ["costas", "bíceps"], secondary: ["antebraços", "deltoide posterior"]),
+        "lower-a": MuscleInfo(primary: ["quadríceps", "glúteos"], secondary: ["adutores", "core"]),
+        "upper-b": MuscleInfo(primary: ["peito", "ombros", "tríceps"], secondary: ["deltoide anterior"]),
+        "lower-b": MuscleInfo(primary: ["posteriores da coxa", "glúteos"], secondary: ["quadríceps", "adutores", "eretores da coluna"])
+    ]
+    static let tennis = "Atividade de corpo inteiro: demanda pernas e tronco e, conforme os golpes, ombros e braços. A participação varia com o estilo e a intensidade."
+
+    static func summary(for workout: Workout) -> MuscleInfo? {
+        guard !workout.exercises.isEmpty else { return nil }
+        if let standard = Seed.workouts.first(where: { $0.id == workout.id }),
+           standard.exercises.map(\.id) == workout.exercises.map(\.id),
+           let summary = workoutSummaries[workout.id] { return summary }
+        let mapped = workout.exercises.compactMap { exercises[$0.id] }
+        guard mapped.count == workout.exercises.count else { return nil }
+        return MuscleInfo(primary: Array(Set(mapped.flatMap(\.primary))).sorted(),
+                          secondary: Array(Set(mapped.flatMap(\.secondary))).sorted())
+    }
+}
 struct SetEntry: Codable, Identifiable, Equatable {
     var id: String
     var weight: String = ""
