@@ -98,7 +98,7 @@ enum TrainingCalendar {
     }
 }
 enum Seed {
-    static let currentPlanVersion = 2026120101
+    static let currentPlanVersion = 2026120102
     static func e(_ id: String, _ name: String, _ target: String, _ equipment: String, _ cues: [String]) -> Exercise {
         Exercise(id: id, name: name, sets: 2, target: target, equipment: equipment, cues: cues)
     }
@@ -158,12 +158,13 @@ enum Seed {
         return result
     }
     static func gym(_ id: String) -> Exercise { gymExercises.first { $0.id == id }! }
-    static func programmed(_ id: String, _ target: String, _ rest: Int, warmup: String? = nil, notes: [String] = []) -> Exercise {
+    static func programmed(_ id: String, _ target: String, _ rest: Int, sets: Int = 2, warmup: String? = nil, notes: [String] = []) -> Exercise {
         var exercise = gym(id)
+        exercise.sets = sets
         exercise.target = target
         exercise.restSeconds = rest
         exercise.cues.append("Use uma carga que permita terminar cada série com 2–3 repetições em reserva.")
-        exercise.cues.append("Ao completar o topo da faixa nas duas séries com técnica estável, aumente a menor carga disponível e volte ao início da faixa.")
+        exercise.cues.append("Ao completar o topo da faixa em todas as séries com técnica estável, aumente a menor carga disponível e volte ao início da faixa.")
         if id == "hip-thrust" {
             exercise.cues.append("Após 3–4 semanas, se estiver recuperando bem, considere acrescentar uma terceira série neste exercício.")
         }
@@ -193,8 +194,7 @@ enum Seed {
             gym("bike")
         ]),
         Workout(id: "lower-b", name: "Inferiores B · posteriores e glúteos", weekday: 5, minutes: 50, kind: "strength", exercises: [
-            programmed("rdl", "8–12", 120, warmup: "Antes do treino: 5–7 min de aquecimento geral e 1–2 séries leves de preparação antes do primeiro exercício de cada grupo; elas não contam como séries de trabalho."),
-            programmed("g4-leg-curl", "10–15", 75),
+            programmed("rdl", "8–12", 120, sets: 3, warmup: "Antes do treino: 5–7 min de aquecimento geral e 1–2 séries leves de preparação antes do primeiro exercício de cada grupo; elas não contam como séries de trabalho.", notes: ["Faça 3 séries com carga leve a moderada e amplitude confortável; não force a sensação de alongamento."]),
             programmed("hip-thrust", "8–12", 120, notes: ["Após 3–4 semanas, se estiver recuperando bem, considere acrescentar uma terceira série neste exercício."]),
             programmed("sumo-squat", "10–15", 90)
         ])
@@ -397,6 +397,23 @@ extension AppData {
         workouts = Seed.workouts + custom
         activityChoice = nil
         sequenceChoice = nil
+        planVersion = 2026120101
+        return true
+    }
+
+    /// Adjust Thursday's built-in session without replacing other user edits or history.
+    @discardableResult mutating func migrateThursdayPlan() -> Bool {
+        guard planVersion == 2026120101, active == nil else { return false }
+        if let index = workouts.firstIndex(where: { $0.id == "lower-b" }) {
+            workouts[index].exercises.removeAll { $0.id == "g4-leg-curl" }
+            if let exerciseIndex = workouts[index].exercises.firstIndex(where: { $0.id == "rdl" }) {
+                workouts[index].exercises[exerciseIndex].sets = 3
+                let note = "Faça 3 séries com carga leve a moderada e amplitude confortável; não force a sensação de alongamento."
+                if !workouts[index].exercises[exerciseIndex].cues.contains(note) {
+                    workouts[index].exercises[exerciseIndex].cues.append(note)
+                }
+            }
+        }
         planVersion = Seed.currentPlanVersion
         return true
     }

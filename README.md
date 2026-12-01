@@ -2,9 +2,23 @@
 
 Primeira versão nativa em SwiftUI, para iOS 17 ou superior. Visual preto carbono com verde lima. Sem dependências externas, login ou backend.
 
+## Instalar a versão mais recente no próprio iPhone
+
+Em um **Mac com Xcode completo**, entre na sua conta Apple em Xcode > Settings > Accounts. Na primeira instalação, conecte e desbloqueie o iPhone, confirme “Confiar neste computador” e ative Ajustes > Privacidade e Segurança > Modo de Desenvolvedor. O Xcode precisa reconhecer o aparelho e configurar a assinatura automática do projeto com sua equipe Apple. Uma conta Apple gratuita serve para testar no próprio iPhone, mas a autorização expira em sete dias e exige nova instalação.
+
+Depois da preparação inicial, dentro do repositório, execute:
+
+```sh
+bash ./install-iphone.sh
+```
+
+O script baixa a `main` mais recente para uma pasta temporária, compila com assinatura de desenvolvimento e instala no único iPhone conectado. Ele não modifica sua cópia local do código e não apaga o app ou seus dados. Se houver mais de um iPhone, use `RITMO_DEVICE_ID=<identificador> bash ./install-iphone.sh`; os identificadores aparecem na mensagem do script. Se sua equipe Apple for diferente da que consta no projeto, use `RITMO_TEAM_ID=<id-da-equipe> bash ./install-iphone.sh`. A instalação pode ser recusada pelo iOS se o app existente tiver outra assinatura; nesse caso, preserve os dados antes de considerar uma reinstalação.
+
+Este fluxo instala no aparelho ligado ao Mac. O build sem assinatura do GitHub Actions não pode ser instalado diretamente no iPhone.
+
 ## Plano vigente · Treininhos · 1/12/2026
 
-Este plano substitui a ficha de quatro dias de 23/11/2026. Tênis continua separado, na segunda-feira e em outro horário. A ficha começa com duas séries de trabalho por exercício; séries leves de preparação não contam.
+Este plano substitui a ficha de quatro dias de 23/11/2026. Tênis continua separado, na segunda-feira e em outro horário. A ficha começa com duas séries de trabalho por exercício, exceto o levantamento romeno de quinta, que usa três; séries leves de preparação não contam.
 
 | Dia | Foco | Duração estimada |
 | --- | --- | ---: |
@@ -13,9 +27,11 @@ Este plano substitui a ficha de quatro dias de 23/11/2026. Tênis continua separ
 | Quarta | Peito, ombros e tríceps; bicicleta | 50 min |
 | Quinta | Inferiores B · posteriores e glúteos | 50 min |
 
-A ficha detalhada fica no app. Comece com 2–3 repetições em reserva. Ao completar o topo da faixa nas duas séries com técnica estável, aumente a menor carga disponível e volte ao início da faixa. Após 3–4 semanas, se a recuperação estiver boa, pode acrescentar uma série à elevação pélvica de terça e/ou quinta. Faça 5–7 minutos de aquecimento geral e séries leves de preparação. Se o tênis de segunda deixar as pernas fatigadas na terça, reduza a carga ou faça uma série por exercício. Interrompa movimentos que provoquem dor aguda.
+A ficha detalhada fica no app. Comece com 2–3 repetições em reserva. Ao completar o topo da faixa em todas as séries com técnica estável, aumente a menor carga disponível e volte ao início da faixa. Após 3–4 semanas, se a recuperação estiver boa, pode acrescentar uma série à elevação pélvica de terça e/ou quinta. Faça 5–7 minutos de aquecimento geral e séries leves de preparação. Se o tênis de segunda deixar as pernas fatigadas na terça, reduza a carga ou faça uma série por exercício. Interrompa movimentos que provoquem dor aguda.
 
-As demonstrações externas abrem páginas da MuscleWiki e precisam de internet. São referências de movimento, não vídeos específicos da Life Fitness G4; algumas mostram variações diferentes. A flexora externa mostra a versão sentada, enquanto a ficha usa a flexão em pé na G4. Não foi associada uma demonstração específica ao agachamento sumô porque a página recebida era uma lista geral, sem esse movimento confirmado. Datas de publicação e duração dos clipes não foram confirmadas.
+Na quinta, a flexão de joelho em pé na G4 foi retirada da ficha; o levantamento romeno passa a três séries de 8–12 repetições, com 120 segundos de descanso, carga leve a moderada e amplitude confortável, sem forçar o alongamento. A alteração preserva o histórico e cria uma cópia anterior em `training-before-thursday-adjustment.json` quando atualiza a ficha já salva.
+
+As demonstrações externas abrem páginas da MuscleWiki e precisam de internet. São referências de movimento, não vídeos específicos da Life Fitness G4; algumas mostram variações diferentes. Não foi associada uma demonstração específica ao agachamento sumô porque a página recebida era uma lista geral, sem esse movimento confirmado. Datas de publicação e duração dos clipes não foram confirmadas.
 
 ## Plano anterior · 23/11/2026
 
