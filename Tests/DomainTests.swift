@@ -110,6 +110,7 @@ import Foundation
         assert(oldData.suggestedWorkout(on: wednesday)?.id == "upper-b", "Wednesday starts with upper B")
         let strength = Seed.workouts.filter(\.isStrength)
         assert(strength.count == 4)
+        assert(strength.allSatisfy { MuscleGuide.summary(for: $0) != nil && $0.exercises.allSatisfy { MuscleGuide.exercises[$0.id] != nil } })
         assert(strength.map(\.weekday) == [2, 3, 4, 5])
         assert(Seed.workouts.filter { $0.weekday == 2 }.count == 2)
         assert(strength.first { $0.id == "upper-b" }!.exercises.last!.id == "bike")

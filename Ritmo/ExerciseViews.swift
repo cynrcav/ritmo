@@ -4,6 +4,20 @@ import UIKit
 import WebKit
 import UniformTypeIdentifiers
 
+struct MuscleInfoLines: View {
+    let info: MuscleInfo
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Principais: " + info.primary.joined(separator: ", "))
+                .font(.subheadline).foregroundStyle(Palette.text)
+            if !info.secondary.isEmpty {
+                Text("Também envolvidos: " + info.secondary.joined(separator: ", "))
+                    .font(.subheadline).foregroundStyle(Palette.secondary)
+            }
+        }.fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 struct LocalVideo: View {
     let url: URL
     @State private var player: AVPlayer
@@ -30,6 +44,15 @@ struct ExerciseDetail: View {
             VStack(alignment: .leading, spacing: 22) {
                 Eyebrow(text: isReference ? "Biblioteca de exercícios" : "Execução do movimento")
                 EditorialTitle(text: exercise.name)
+                if let info = MuscleGuide.exercises[exercise.id] {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Eyebrow(text: "Músculos trabalhados")
+                        MuscleInfoLines(info: info)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                    .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
+                }
                 if let url = store.videoURL(exercise.id) {
                     LocalVideo(url: url).id("\(exercise.id)-\(store.videoRevision)")
                     Label("Salvo no iPhone · disponível offline", systemImage: "checkmark.circle").font(.subheadline).foregroundStyle(Palette.lime)
