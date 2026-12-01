@@ -53,7 +53,8 @@ struct ExerciseDetail: View {
                     Text(video.author).font(.subheadline).foregroundStyle(Palette.secondary)
                     if let published = video.published { Text("Publicado em " + published).font(.subheadline).foregroundStyle(Palette.secondary) }
                     if let note = video.note { Text(note).font(.subheadline).foregroundStyle(Palette.secondary) }
-                } else if !["easy-cardio", "bike"].contains(exercise.id) {
+                } else if !["easy-cardio", "bike"].contains(exercise.id),
+                          ExerciseVideos.externalDemos[exercise.id] == nil {
                     Text(ExerciseVideos.pendingMessage(for: exercise.id)).font(.subheadline).foregroundStyle(Palette.secondary)
                 }
                 if ExerciseVideos.g4IDs.contains(exercise.id) {
@@ -61,6 +62,10 @@ struct ExerciseDetail: View {
                 }
                 if let video = exercise.video {
                     Link(destination: video.watchURL) { Label("Abrir no YouTube", systemImage: "arrow.up.right.square") }.font(.body)
+                }
+                if let demo = ExerciseVideos.externalDemos[exercise.id] {
+                    Link(destination: demo.url) { Label("Demonstração externa · MuscleWiki", systemImage: "arrow.up.right.square") }.font(.body)
+                    Text(demo.note).font(.subheadline).foregroundStyle(Palette.secondary)
                 }
                 if !["easy-cardio", "bike"].contains(exercise.id) {
                     VStack(alignment: .leading, spacing: 12) {
@@ -287,7 +292,7 @@ struct ExerciseLibraryView: View {
                                 Text(exercise.equipment).font(.subheadline).foregroundStyle(Palette.secondary)
                                 HStack(spacing: 12) {
                                     if planIDs.contains(exercise.id) { Text("No meu plano").foregroundStyle(Palette.lime) }
-                                    if exercise.video != nil || store.videoURL(exercise.id) != nil { Label("Com vídeo", systemImage: "play.circle").foregroundStyle(Palette.lime) }
+                                    if exercise.video != nil || ExerciseVideos.externalDemos[exercise.id] != nil || store.videoURL(exercise.id) != nil { Label("Com demonstração", systemImage: "play.circle").foregroundStyle(Palette.lime) }
                                     else if !["easy-cardio", "bike"].contains(exercise.id) { Text("Vídeo pendente").foregroundStyle(Palette.secondary) }
                                 }.font(.subheadline)
                             }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 18).contentShape(Rectangle())

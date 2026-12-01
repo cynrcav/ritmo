@@ -1,0 +1,58 @@
+name: iOS validation
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ios-validation-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  domain-tests:
+    name: Domain tests
+    runs-on: macos-15-intel
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Show Swift version
+        run: swift --version
+      - name: Run tests
+        shell: bash
+        run: |
+          set +e
+          bash ./test.sh > "$RUNNER_TEMP/domain-tests.log" 2>&1
+          status=$?
+          cat "$RUNNER_TEMP/domain-tests.log"
+          {
+            echo "### Domain tests"
+            if [ "$status" -eq 0 ]; then
+              echo "Passed."
+            else
+              echo "Failed with exit status $status. Last output:"
+              echo '~~~text'
+              tail -n 60 "$RUNNER_TEMP/domain-tests.log"
+              echo '~~~'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then
+            details=$(tail -n 30 "$RUNNER_TEMP/domain-tests.log" | tr '\n' ' ' | cut -c 1-700 | sed 's/%/%25/g')
+            echo "::error title=Domain test output::$details"
+          fi
+          exit "$status"
+
+  ios-build:
+    name: iOS app build
+    runs-on: macos-15-intel
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Build without signing
+        run: xcodebuild -project Ritmo.xcodeproj -scheme Ritmo -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build

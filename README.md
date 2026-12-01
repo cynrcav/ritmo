@@ -2,6 +2,25 @@
 
 Primeira versão nativa em SwiftUI, para iOS 17 ou superior. Visual preto carbono com verde lima. Sem dependências externas, login ou backend.
 
+## Plano vigente · Treininhos · 1/12/2026
+
+Este plano substitui a ficha de quatro dias de 23/11/2026. Tênis continua separado, na segunda-feira e em outro horário. A ficha começa com duas séries de trabalho por exercício; séries leves de preparação não contam.
+
+| Dia | Foco | Duração estimada |
+| --- | --- | ---: |
+| Segunda | Costas e bíceps; tênis em outro horário | 45 min |
+| Terça | Inferiores A · quadríceps e glúteos | 50 min |
+| Quarta | Peito, ombros e tríceps; bicicleta | 50 min |
+| Quinta | Inferiores B · posteriores e glúteos | 50 min |
+
+A ficha detalhada fica no app. Comece com 2–3 repetições em reserva. Ao completar o topo da faixa nas duas séries com técnica estável, aumente a menor carga disponível e volte ao início da faixa. Após 3–4 semanas, se a recuperação estiver boa, pode acrescentar uma série à elevação pélvica de terça e/ou quinta. Faça 5–7 minutos de aquecimento geral e séries leves de preparação. Se o tênis de segunda deixar as pernas fatigadas na terça, reduza a carga ou faça uma série por exercício. Interrompa movimentos que provoquem dor aguda.
+
+As demonstrações externas abrem páginas da MuscleWiki e precisam de internet. São referências de movimento, não vídeos específicos da Life Fitness G4; algumas mostram variações diferentes. A flexora externa mostra a versão sentada, enquanto a ficha usa a flexão em pé na G4. Não foi associada uma demonstração específica ao agachamento sumô porque a página recebida era uma lista geral, sem esse movimento confirmado. Datas de publicação e duração dos clipes não foram confirmadas.
+
+## Plano anterior · 23/11/2026
+
+O conteúdo abaixo documenta a versão anterior à ficha atual, para referência histórica.
+
 ## Revisão dos inferiores · 23/11/2026
 
 Esta revisão substitui os exercícios de inferiores da versão anterior e começa com duas séries por exercício de força:
@@ -16,7 +35,7 @@ Todos os 16 movimentos de força desta ficha têm demonstração vinculada e con
 
 Migração única da versão anterior (20261123) para 2026112302, com backup `training-before-revised-lower-plan.json`. Mantém histórico, meta, arquivos de vídeo e treinos personalizados. Sessões em andamento mantêm sua ficha e a revisão é aplicada ao finalizar ou descartar.
 
-## Plano atualizado · 23/11/2026
+## Plano de quatro dias anterior · 23/11/2026
 
 A divisão vigente substitui o plano inicial descrito nas seções históricas abaixo:
 
