@@ -127,6 +127,15 @@ import Foundation
         let strength = Seed.workouts.filter(\.isStrength)
         assert(strength.count == 4)
         assert(strength.allSatisfy { MuscleGuide.summary(for: $0) != nil && $0.exercises.allSatisfy { MuscleGuide.exercises[$0.id] != nil } })
+        assert(MuscleGuide.exercises.values.allSatisfy { info in
+            (info.primary + info.secondary).allSatisfy { MuscleRegion(muscle: $0) != nil }
+        })
+        let lateralRaise = MuscleGuide.exercises["lateral-raise"]!
+        assert(lateralRaise.primaryLabels == ["Ombros"] && lateralRaise.primaryRegions == [.sideShoulder])
+        assert(lateralRaise.secondaryLabels == ["Costas"])
+        let shoulderPress = MuscleGuide.exercises["shoulder-press"]!
+        assert(shoulderPress.primaryLabels == ["Ombros"] && shoulderPress.primaryRegions == [.frontShoulder, .sideShoulder])
+        assert(MuscleGuide.exercises["curl"]?.primaryRegions == [.biceps])
         assert(strength.map(\.weekday) == [2, 3, 4, 5])
         assert(Seed.workouts.filter { $0.weekday == 2 }.count == 2)
         assert(strength.first { $0.id == "upper-b" }!.exercises.last!.id == "bike")

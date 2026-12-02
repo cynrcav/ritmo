@@ -211,7 +211,7 @@ struct WorkoutDetail: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         ExerciseRow(exercise: e)
                                         if let info = MuscleGuide.exercises[e.id] {
-                                            Text("Principal: " + info.primary.joined(separator: ", "))
+                                            Text(info.primaryLabels.joined(separator: " · "))
                                                 .font(.subheadline).foregroundStyle(Palette.secondary)
                                         }
                                     }

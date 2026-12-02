@@ -33,9 +33,67 @@ struct Workout: Codable, Identifiable, Equatable {
         }
     }
 }
+enum MuscleRegion: Hashable {
+    case chest, upperBack, lowerBack, frontShoulder, sideShoulder, rearShoulder
+    case biceps, triceps, forearms, abdomen, glutes, frontThigh, backThigh, innerThigh, calves
+
+    var label: String {
+        switch self {
+        case .chest: return "Peito"
+        case .upperBack: return "Costas"
+        case .lowerBack: return "Lombar"
+        case .frontShoulder, .sideShoulder, .rearShoulder: return "Ombros"
+        case .biceps: return "Bíceps"
+        case .triceps: return "Tríceps"
+        case .forearms: return "Antebraços"
+        case .abdomen: return "Abdômen"
+        case .glutes: return "Glúteos"
+        case .frontThigh: return "Frente da coxa"
+        case .backThigh: return "Parte de trás da coxa"
+        case .innerThigh: return "Parte interna da coxa"
+        case .calves: return "Panturrilhas"
+        }
+    }
+
+    init?(muscle: String) {
+        switch muscle {
+        case "peito", "peitoral maior": self = .chest
+        case "costas", "latíssimo do dorso", "redondo maior", "trapézio médio", "trapézio superior", "romboides": self = .upperBack
+        case "eretores da coluna": self = .lowerBack
+        case "deltoide anterior": self = .frontShoulder
+        case "ombros", "deltoide lateral", "supraespinhal": self = .sideShoulder
+        case "deltoide posterior": self = .rearShoulder
+        case "bíceps", "bíceps braquial", "braquial": self = .biceps
+        case "tríceps", "tríceps braquial", "ancôneo": self = .triceps
+        case "antebraços", "braquiorradial": self = .forearms
+        case "core": self = .abdomen
+        case "glúteos", "glúteo máximo": self = .glutes
+        case "quadríceps": self = .frontThigh
+        case "posteriores da coxa": self = .backThigh
+        case "adutores": self = .innerThigh
+        case "panturrilhas": self = .calves
+        default: return nil
+        }
+    }
+}
+
 struct MuscleInfo {
     let primary: [String]
     let secondary: [String]
+
+    var primaryRegions: Set<MuscleRegion> { Set(primary.compactMap(MuscleRegion.init(muscle:))) }
+    var secondaryRegions: Set<MuscleRegion> { Set(secondary.compactMap(MuscleRegion.init(muscle:))) }
+    var primaryLabels: [String] { labels(for: primary) }
+    var secondaryLabels: [String] {
+        let primaryNames = Set(primaryLabels)
+        return labels(for: secondary).filter { !primaryNames.contains($0) }
+    }
+
+    private func labels(for muscles: [String]) -> [String] {
+        var seen = Set<String>()
+        return muscles.map { MuscleRegion(muscle: $0)?.label ?? $0 }
+            .filter { seen.insert($0).inserted }
+    }
 }
 enum MuscleGuide {
     static let exercises: [String: MuscleInfo] = [
@@ -53,7 +111,9 @@ enum MuscleGuide {
         "triceps-pushdown": MuscleInfo(primary: ["tríceps braquial"], secondary: ["ancôneo"]),
         "bike": MuscleInfo(primary: ["quadríceps"], secondary: ["glúteos", "panturrilhas", "posteriores da coxa"]),
         "rdl": MuscleInfo(primary: ["posteriores da coxa", "glúteo máximo"], secondary: ["eretores da coluna", "adutores", "antebraços"]),
-        "sumo-squat": MuscleInfo(primary: ["glúteo máximo", "quadríceps"], secondary: ["adutores", "core"])
+        "sumo-squat": MuscleInfo(primary: ["glúteo máximo", "quadríceps"], secondary: ["adutores", "core"]),
+        "calf": MuscleInfo(primary: ["panturrilhas"], secondary: []),
+        "rear-delt": MuscleInfo(primary: ["deltoide posterior"], secondary: ["trapézio médio", "romboides"])
     ]
     static let workoutSummaries: [String: MuscleInfo] = [
         "upper": MuscleInfo(primary: ["costas", "bíceps"], secondary: ["antebraços", "deltoide posterior"]),
