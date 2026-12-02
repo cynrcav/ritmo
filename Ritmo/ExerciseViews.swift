@@ -4,17 +4,128 @@ import UIKit
 import WebKit
 import UniformTypeIdentifiers
 
-struct MuscleInfoLines: View {
+private struct MuscleFocusCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let info: MuscleInfo
+
+    private static let secondaryHighlight = Palette.lime.opacity(0.52)
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Principais: " + info.primary.joined(separator: ", "))
-                .font(.subheadline).foregroundStyle(Palette.text)
-            if !info.secondary.isEmpty {
-                Text("Também envolvidos: " + info.secondary.joined(separator: ", "))
-                    .font(.subheadline).foregroundStyle(Palette.secondary)
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+            : AnyLayout(HStackLayout(spacing: 16))
+        return layout {
+            VStack(alignment: .leading, spacing: 8) {
+                Eyebrow(text: "Foco")
+                regionLabel(info.primaryLabels, color: Palette.lime, primary: true)
+                if !info.secondaryLabels.isEmpty {
+                    regionLabel(info.secondaryLabels, color: Self.secondaryHighlight, primary: false)
+                }
             }
-        }.fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                figure("Frente", back: false)
+                figure("Costas", back: true)
+            }
+            .accessibilityHidden(true)
+        }
+        .padding(16)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func regionLabel(_ labels: [String], color: Color, primary: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: "circle.fill").font(.system(size: 7)).foregroundStyle(color)
+                .accessibilityHidden(true)
+            Text((primary ? "" : "Também: ") + labels.joined(separator: " · "))
+                .font(primary ? .headline : .subheadline)
+                .foregroundStyle(primary ? Palette.text : Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel((primary ? "Foco principal" : "Também envolvidos") + ": " + labels.joined(separator: ", "))
+    }
+
+    private func figure(_ label: String, back: Bool) -> some View {
+        VStack(spacing: 4) {
+            MuscleFigure(back: back, primary: info.primaryRegions, secondary: info.secondaryRegions,
+                         secondaryHighlight: Self.secondaryHighlight)
+                .frame(width: 51, height: 94)
+            Text(label).font(.caption2).foregroundStyle(Palette.secondary)
+        }
+    }
+}
+
+private struct MuscleFigure: View {
+    let back: Bool
+    let primary: Set<MuscleRegion>
+    let secondary: Set<MuscleRegion>
+    let secondaryHighlight: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let scale = CGAffineTransform(scaleX: size.width / 64, y: size.height / 118)
+            let base = Palette.secondary.opacity(0.24)
+            for path in Self.silhouette {
+                context.fill(path.applying(scale), with: .color(base))
+            }
+            let parts = back ? Self.backParts : Self.frontParts
+            for (regions, paths) in parts {
+                let color = !primary.isDisjoint(with: regions) ? Palette.lime : (!secondary.isDisjoint(with: regions) ? secondaryHighlight : .clear)
+                for path in paths {
+                    context.fill(path.applying(scale), with: .color(color))
+                }
+            }
+        }
+    }
+
+    private static let silhouette: [Path] = [
+        oval(25, 2, 14, 16),
+        polygon([(28, 18), (36, 18), (39, 21), (46, 23), (46, 35), (41, 46),
+                 (41, 52), (44, 59), (42, 67), (34, 69), (32, 65), (30, 69),
+                 (22, 67), (20, 59), (23, 52), (23, 46), (18, 35), (18, 23), (25, 21)])
+    ] + pair(polygon([(19, 23), (15, 25), (12, 31), (10, 44), (7, 50), (3, 65),
+                       (4, 69), (8, 69), (11, 63), (17, 51), (18, 45), (23, 34)]))
+      + pair(polygon([(22, 63), (31, 65), (30, 83), (28, 94), (27, 108),
+                       (28, 114), (26, 116), (17, 116), (16, 113), (19, 107),
+                       (17, 95), (18, 86), (17, 76), (18, 68)]))
+
+    private static let shoulder = pair(oval(12.5, 25, 9, 10))
+    private static let forearm = pair(polygon([(11, 47), (16, 49), (10, 62), (6, 62), (8, 52)]))
+    private static let frontParts: [([MuscleRegion], [Path])] = [
+        ([.chest], pair(polygon([(22, 25), (31, 24), (31, 35), (24, 36), (20, 32)]))),
+        ([.frontShoulder, .sideShoulder], shoulder),
+        ([.biceps], pair(polygon([(14, 36), (20, 36), (16, 45), (12, 45)]))),
+        ([.forearms], forearm),
+        ([.abdomen], [polygon([(24, 38), (40, 38), (38, 51), (39, 56), (32, 59), (25, 56), (26, 51)])]),
+        ([.frontThigh], pair(polygon([(21, 67), (26, 67), (25, 80), (24, 91), (20, 89), (19, 77)]))),
+        ([.innerThigh], pair(polygon([(27, 69), (30, 67), (29, 80), (26, 85)])))
+    ]
+    private static let backParts: [([MuscleRegion], [Path])] = [
+        ([.upperBack], [polygon([(24, 23), (40, 23), (44, 27), (42, 38), (38, 45),
+                                 (32, 48), (26, 45), (22, 38), (20, 27)])]),
+        ([.lowerBack], [polygon([(26, 46), (32, 49), (38, 46), (38, 55), (32, 58), (26, 55)])]),
+        ([.rearShoulder, .sideShoulder], shoulder),
+        ([.triceps], pair(polygon([(14, 36), (20, 35), (17, 45), (12, 45)]))),
+        ([.forearms], forearm),
+        ([.glutes], pair(oval(21, 56, 10, 12))),
+        ([.backThigh], pair(polygon([(20, 69), (29, 70), (28, 82), (25, 91), (20, 89), (19, 77)]))),
+        ([.calves], pair(oval(19, 94, 8, 14)))
+    ]
+
+    private static func pair(_ path: Path) -> [Path] {
+        [path, path.applying(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 64, ty: 0))]
+    }
+
+    private static func oval(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat) -> Path {
+        Path(ellipseIn: CGRect(x: x, y: y, width: width, height: height))
+    }
+
+    private static func polygon(_ points: [(CGFloat, CGFloat)]) -> Path {
+        Path { path in
+            path.addLines(points.map { CGPoint(x: $0.0, y: $0.1) })
+            path.closeSubpath()
+        }
     }
 }
 
@@ -70,15 +181,8 @@ struct ExerciseDetail: View {
                             .background(Palette.card, in: RoundedRectangle(cornerRadius: 18))
                     }.buttonStyle(.plain)
                 }
-                if let info = MuscleGuide.exercises[exercise.id] {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Eyebrow(text: "Músculos")
-                        MuscleInfoLines(info: info)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
-                    .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
-                }
+                let muscleInfo = MuscleGuide.exercises[exercise.id]
+                if let muscleInfo { MuscleFocusCard(info: muscleInfo) }
                 let planned: Exercise? = isReference ? store.uniqueExercises.first(where: { $0.id == exercise.id }) : exercise
                 if let planned {
                     HStack {
@@ -89,9 +193,15 @@ struct ExerciseDetail: View {
                     .padding(20)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
                 }
-                if exercise.video != nil || ExerciseVideos.externalDemos[exercise.id] != nil || ExerciseVideos.g4IDs.contains(exercise.id) || !["easy-cardio", "bike"].contains(exercise.id) {
+                if muscleInfo != nil || exercise.video != nil || ExerciseVideos.externalDemos[exercise.id] != nil || ExerciseVideos.g4IDs.contains(exercise.id) || !["easy-cardio", "bike"].contains(exercise.id) {
                     DisclosureGroup("Mais opções") {
                         VStack(alignment: .leading, spacing: 16) {
+                            if let muscleInfo {
+                                Text("Músculos: " + muscleInfo.primary.joined(separator: ", "))
+                                if !muscleInfo.secondary.isEmpty {
+                                    Text("Também envolvidos: " + muscleInfo.secondary.joined(separator: ", "))
+                                }
+                            }
                             if let video = exercise.video {
                                 Link("Abrir no YouTube", destination: video.watchURL)
                                 if let note = video.note { Text(note) }
